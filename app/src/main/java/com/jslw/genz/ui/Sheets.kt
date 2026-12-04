@@ -101,15 +101,16 @@ object Sheets {
         }
         opts += Option(R.drawable.ic_album, "Go to album") { openInMain(a, MainActivity.EXTRA_ALBUM, Library.albumOf(s)?.id ?: s.albumId) }
         opts += Option(R.drawable.ic_artist, "Go to artist") { openInMain(a, MainActivity.EXTRA_ARTIST, s.artist) }
-        opts += Option(R.drawable.ic_edit, "Edit tags & cover") {
+        if (!s.isJslw) opts += Option(R.drawable.ic_edit, "Edit tags & cover") {
             a.startActivity(Intent(a, TagEditorActivity::class.java).putExtra("song", s.id))
         }
-        opts += Option(R.drawable.ic_search, "Find cover & details online") {
+        if (!s.isJslw) opts += Option(R.drawable.ic_search, "Find cover & details online") {
             a.startActivity(Intent(a, TagEditorActivity::class.java).putExtra("song", s.id).putExtra("online", true))
         }
-        opts += Option(R.drawable.ic_cut, "Make ringtone") {
+        if (!s.isJslw) opts += Option(R.drawable.ic_cut, "Make ringtone") {
             a.startActivity(Intent(a, RingtoneCutterActivity::class.java).putExtra("song", s.id))
         }
+        if (!s.isJslw && android.os.Build.VERSION.SDK_INT >= 23) opts += Option(R.drawable.ic_lock, "Protect as .jslw") { JslwProtect.confirm(a, listOf(s)) }
         opts += more
         opts += Option(R.drawable.ic_info, "File info") { fileInfo(a, s) }
         opts += Option(R.drawable.ic_airshare, "Send with AIR share") { AirShare.send(a, listOf(s)) }

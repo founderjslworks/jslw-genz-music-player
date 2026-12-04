@@ -175,6 +175,8 @@ object ArtLoader {
         customCoverFile(ctx, song).exists() || (try { decodeLocal(ctx, song, 48) } catch (_: Throwable) { null }) != null
 
     private fun decodeLocal(ctx: Context, song: Song, size: Int): Bitmap? {
+        // .jslw: the cover comes from the JSLW library in memory and is never cached to disk
+        if (song.isJslw) return com.jslworks.jslw.android.JslwMedia.cover(ctx, song.uri)?.let { decodeBytes(it, size) }
         if (song.id > 0) {
             if (Build.VERSION.SDK_INT >= 29) {
                 try { return ctx.contentResolver.loadThumbnail(song.uri, Size(size, size), null) } catch (_: Exception) {}

@@ -70,6 +70,8 @@ class TagEditorActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         val s = Library.song(intent.getLongExtra("song", 0)) ?: run { finish(); return }
         song = s
+        // .jslw details live inside the sealed file (AIr grab writes them); GEN-Z never rewrites it
+        if (s.isJslw) { toast("Details of JSLW secure songs are set by AIr grab"); finish(); return }
         setContentView(R.layout.activity_tag_editor)
         setupScreen(findViewById(R.id.root))
         header("Edit tags", R.drawable.ic_check) { save() }

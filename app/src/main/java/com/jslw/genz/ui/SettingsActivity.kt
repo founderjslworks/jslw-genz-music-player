@@ -374,6 +374,9 @@ class SettingsActivity : BaseActivity() {
         }
 
         items += Item.Section("Library")
+        items += Item.Action("JSLW secure files (.jslw)", { com.jslworks.jslw.android.JslwMedia.status(this) }) {
+            toast("Songs saved by AIr grab play here. Add AIr grab's download folder with \"Add music folder\".")
+        }
         items += Item.Action("Library check", {
             Library.report?.let { r -> "${r.shown} songs shown of ${r.found} audio files" +
                 (if (r.short > 0) " · ${r.short} shorter than ${Prefs.minDurationSec} s" else "") +

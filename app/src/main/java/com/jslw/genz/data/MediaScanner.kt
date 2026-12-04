@@ -150,6 +150,31 @@ object MediaScanner {
         return found.mapNotNull { x -> try { songFromFile(ctx, x) } catch (_: Exception) { null } }
     }
 
+    /**
+     * .jslw files: Android doesn't index them as music. GEN-Z sees the ones it protected itself (Android 10+ shows an
+     * app its own files) and, up to Android 10, every .jslw on the phone. AIr grab's folder can be added as a music folder.
+     */
+    fun jslwFiles(ctx: Context, known: List<Song>): List<Song> {
+        val knownNames = known.mapTo(HashSet()) { it.path.substringAfterLast('/').lowercase() + "|" + it.size }
+        val files = MediaStore.Files.getContentUri("external")
+        val found = ArrayList<Found>()
+        try {
+            val cols = arrayOf(MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.DISPLAY_NAME, MediaStore.Files.FileColumns.SIZE,
+                MediaStore.Files.FileColumns.DATE_MODIFIED,
+                if (Build.VERSION.SDK_INT >= 29) MediaStore.Files.FileColumns.RELATIVE_PATH else MediaStore.Files.FileColumns.DATA)
+            ctx.contentResolver.query(files, cols, "${MediaStore.Files.FileColumns.DISPLAY_NAME} LIKE '%.jslw'", null, null)?.use { c ->
+                while (c.moveToNext()) {
+                    val name = c.getString(1) ?: continue
+                    if ((name.lowercase() + "|" + c.getLong(2)) in knownNames) continue
+                    val where = c.getString(4) ?: ""
+                    val dir = if (Build.VERSION.SDK_INT >= 29) "/storage/emulated/0/" + where.trimEnd('/') else where.substringBeforeLast('/', "")
+                    found += Found(ContentUris.withAppendedId(files, c.getLong(0)), name, c.getLong(2), dir, c.getLong(3))
+                }
+            }
+        } catch (_: Exception) {}
+        return found.mapNotNull { x -> try { songFromFile(ctx, x) } catch (_: Exception) { null } }
+    }
+
     // ---------------------------------------------------------------- extra folders
     private class Found(val uri: Uri, val name: String, val size: Long, val dir: String, val modified: Long)
 
@@ -232,9 +257,11 @@ object MediaScanner {
                 "dff" -> Formats.parseDff(f).first?.durationMs ?: return null
                 "aif", "aiff", "aifc" -> Formats.parseAiff(f).first?.durationMs ?: return null
                 "wav" -> Formats.parseWav(f)?.durationMs ?: 0L
+                "jslw" -> jslwDuration(ctx, x.uri)
                 else -> durationViaRetriever(ctx, x.uri)
             }
-            val tags = if (ext == "opus" || ext == "ogg") retrieverTags(ctx, x.uri)
+            val tags = if (ext == "jslw") jslwTags(ctx, x.uri)
+            else if (ext == "opus" || ext == "ogg") retrieverTags(ctx, x.uri)
             else try { TagIO.basicTags(f, ext) } catch (e: Exception) { emptyMap() }
             val key = x.uri.toString()
             val folderName = x.dir.substringAfterLast('/')
@@ -254,7 +281,7 @@ object MediaScanner {
                 path = x.dir + "/" + x.name,
                 folder = x.dir,
                 dateAdded = x.modified,
-                mime = "audio/$ext",
+                mime = if (ext == "jslw") com.jslworks.jslw.android.JslwMedia.MIME else "audio/$ext",
                 size = x.size,
                 uri = x.uri,
             )
@@ -277,6 +304,25 @@ object MediaScanner {
         r.release()
         out
     } catch (e: Exception) { emptyMap() }
+
+    /** .jslw details come from the JSLW library; while no key is available the song shows as locked. */
+    private fun jslwTags(ctx: Context, uri: Uri): Map<String, String> = try {
+        com.jslworks.jslw.android.JslwMedia.open(ctx, uri).use { r ->
+            val m = com.jslworks.jslw.android.JslwMedia.meta(r)
+            HashMap<String, String>().apply {
+                m?.title?.let { put("title", it) }; m?.artist?.let { put("artist", it) }; m?.album?.let { put("album", it) }
+                m?.albumArtist?.let { put("albumArtist", it) }; m?.genre?.let { put("genre", it) }
+                m?.year?.takeIf { it > 0 }?.let { put("year", it.toString()) }; m?.track?.takeIf { it > 0 }?.let { put("track", it.toString()) }
+            }
+        }
+    } catch (_: Exception) { mapOf("artist" to "Locked · JSLW", "album" to "JSLW secure files") }
+
+    private fun jslwDuration(ctx: Context, uri: Uri): Long = try {
+        val r = android.media.MediaMetadataRetriever()
+        com.jslworks.jslw.android.JslwMedia.setSource(r, ctx, uri)
+        val d = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        r.release(); d
+    } catch (_: Exception) { 0L }
 
     private fun durationViaRetriever(ctx: Context, uri: Uri): Long = try {
         val r = android.media.MediaMetadataRetriever()

@@ -131,7 +131,7 @@ class HomeFragment : BaseListFragment() {
             Library.refresh(c) { n -> c.toast(if (n > 0) "Found $n new ${if (n == 1) "song" else "songs"} – see Recently added" else "Library is up to date") }
         }) }
         rows += Row.section("Extras")
-        add("sound") { Row("Sound & equalizer", subtitle = "JSLW Sound Engine" + if (Prefs.eqEnabled) " · on" else "", icon = R.drawable.ic_equalizer,
+        add("sound") { Row("Sound & equalizer", subtitle = "JSLW Audio Engine" + if (Prefs.eqEnabled) " · on" else "", icon = R.drawable.ic_equalizer,
             iconColor = 0xFF30B0C7.toInt(), chevron = true, onClick = { startScreen(EqualizerActivity::class.java) }) }
         add("themes") { Row("Themes", subtitle = skin.name, icon = R.drawable.ic_palette, iconColor = 0xFFFF2D92.toInt(), chevron = true, onClick = { startScreen(ThemesActivity::class.java) }) }
         add("sleep") { Row("Sleep Timer", icon = R.drawable.ic_timer, iconColor = 0xFF5E5CE6.toInt(), onClick = { Player.with(requireContext()) { Sheets.sleepTimer(requireActivity()) } }) }
@@ -245,6 +245,7 @@ class BrowseFragment : BaseListFragment() {
         val m = PopupMenu(requireContext(), anchor)
         m.menu.add("Play"); m.menu.add("Shuffle"); m.menu.add("Play next"); m.menu.add("Add to queue"); m.menu.add("Add to playlist…")
         m.menu.add("Send with AIR share")
+        if (android.os.Build.VERSION.SDK_INT >= 23 && songs.any { !it.isJslw }) m.menu.add("Protect as .jslw")
         if (folder != null) m.menu.add("Hide this folder")
         m.setOnMenuItemClickListener { item ->
             val c = requireContext()
@@ -254,6 +255,7 @@ class BrowseFragment : BaseListFragment() {
                 "Play next" -> Player.with(c) { it.playNext(songs) }
                 "Add to queue" -> Player.with(c) { it.addToQueue(songs) }
                 "Send with AIR share" -> AirShare.send(requireActivity(), songs)
+                "Protect as .jslw" -> JslwProtect.confirm(requireActivity(), songs)
                 "Hide this folder" -> folder?.let {
                     com.jslw.genz.data.HiddenFolders.hide(it); Library.load(c)
                     c.toast("\"$label\" hidden – bring it back in Settings › Hidden folders")

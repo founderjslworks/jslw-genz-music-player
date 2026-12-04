@@ -13,8 +13,8 @@ android {
         minSdk = 19
         // Google Play: new apps must target Android 16 (API 36)
         targetSdk = 36
-        versionCode = 33
-        versionName = "1.9.24"
+        versionCode = 34
+        versionName = "1.9.25"
         multiDexEnabled = true
         // Leave vector PNG generation ON for API < 21 (notifications/widgets on KitKat need PNGs).
     }
@@ -61,6 +61,8 @@ android {
 dependencies {
     // JSLW Audio Engine 0.5.0 (proprietary, JSL WORKS PVT LTD) – powers JSLW Audio+ and SoundFit; built from founderjslworks/jslw-audio-engine
     implementation(files("libs/jslw-audio-engine-0.5.0.jar"))
+    // JSLW Media Format (.jslw) – private JSL WORKS library
+    implementation("com.jslworks:jslw-media-format-android:0.1.0")
     // JSL Audio Engine C++20 core 0.1.0 (compiled binary only – the engine source stays private): true-peak limiter,
     // equal-loudness, crossfeed for JSL Audio+ (Hi-Fi). Built by the engine repo's "Native core" workflow.
     implementation(files("libs/jslw-audio-core-0.1.0.aar"))

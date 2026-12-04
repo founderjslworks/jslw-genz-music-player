@@ -30,9 +30,12 @@ data class Song(
     /** Formats that the built-in Android MediaPlayer cannot decode and our own PCM engine handles. */
     val needsPcmEngine: Boolean get() = ext in PCM_ENGINE_EXT
 
+    /** A JSLW secure song (.jslw): opened only through the JSLW Media Format library. */
+    val isJslw: Boolean get() = ext == com.jslworks.jslw.android.JslwMedia.EXT
+
     companion object {
         val PCM_ENGINE_EXT = setOf("aif", "aiff", "aifc", "dsf", "dff")
-        val SCAN_EXT = setOf("aif", "aiff", "aifc", "dsf", "dff", "flac", "wav", "ape", "wma", "m4a", "mp3", "ogg", "opus", "mid", "midi")
+        val SCAN_EXT = setOf("aif", "aiff", "aifc", "dsf", "dff", "flac", "wav", "ape", "wma", "m4a", "mp3", "ogg", "opus", "mid", "midi", "jslw")
         const val UNKNOWN = "Unknown"
     }
 }

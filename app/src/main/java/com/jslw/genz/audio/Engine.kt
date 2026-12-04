@@ -84,7 +84,7 @@ class MediaPlayerEngine(ctx: Context, override val sessionId: Int) : Engine {
     }
 
     override fun prepare(ctx: Context, song: Song): Boolean = try {
-        player.setDataSource(ctx, song.uri)
+        if (song.isJslw) com.jslworks.jslw.android.JslwMedia.setSource(player, ctx, song.uri) else player.setDataSource(ctx, song.uri)
         player.prepare()
         prepared = true
         true

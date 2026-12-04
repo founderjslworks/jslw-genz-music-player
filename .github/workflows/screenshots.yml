@@ -28,6 +28,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build debug APK
+        env: { JSLW_PACKAGES_TOKEN: "${{ secrets.JSLW_PACKAGES_TOKEN }}" }
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug

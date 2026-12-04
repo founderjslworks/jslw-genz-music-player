@@ -24,6 +24,12 @@ with no internet permission at all.
 ![What's new in GEN-Z Music – Android Auto, car tuning, SoundFit and more](docs/screenshots/whats_new.jpg)
 
 
+## What's new in 1.9.25
+
+- **JSLW secure songs** – songs from JSLW apps (such as AIr grab) play in GEN-Z: in your library, with "Open with GEN-Z" and in Android Auto (Android 6+).
+- **Protect as .jslw** – keep a song, album or folder as a JSLW secure song; the originals stay unless you choose to remove them.
+- "Sound & equalizer" on the home screen now reads **JSLW Audio Engine**.
+
 ## What's new in 1.9.24
 
 - **All your songs** – songs that Android doesn't flag as "music" (saved by downloaders in Download, Documents or app folders) now show up; only ringtones, alarms, notification sounds and voice recordings are left out.

@@ -260,7 +260,7 @@ object Formats {
         }
         return try {
             val ex = MediaExtractor()
-            ex.setDataSource(ctx, song.uri, null)
+            if (song.isJslw) com.jslworks.jslw.android.JslwMedia.setSource(ex, ctx, song.uri) else ex.setDataSource(ctx, song.uri, null)
             var info: FormatInfo? = null
             for (i in 0 until ex.trackCount) {
                 val fmt = ex.getTrackFormat(i)
@@ -282,7 +282,7 @@ object Formats {
                     mime.contains("wma") || mime.contains("x-ms") -> "WMA" to false
                     else -> mime.substringAfter('/').uppercase(Locale.US) to false
                 }
-                info = FormatInfo(name, rate, if (lossless && bits == 0 && name == "ALAC") 16 else bits, ch, br, lossless)
+                info = FormatInfo(if (song.isJslw) "JSLW · $name" else name, rate, if (lossless && bits == 0 && name == "ALAC") 16 else bits, ch, br, lossless)
                 break
             }
             ex.release()

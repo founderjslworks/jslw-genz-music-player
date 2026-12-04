@@ -10,6 +10,14 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // JSLW Media Format (.jslw) – private GitHub Packages of JSL WORKS; CI reads it with JSLW_PACKAGES_TOKEN
+        maven {
+            url = uri("https://maven.pkg.github.com/founderjslworks/jslw-media-format")
+            credentials {
+                username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
+                password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("JSLW_PACKAGES_TOKEN")
+            }
+        }
     }
 }
 

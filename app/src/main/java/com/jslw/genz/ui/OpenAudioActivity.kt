@@ -35,19 +35,32 @@ class OpenAudioActivity : Activity() {
             }
         } catch (_: Exception) {}
         var ext = name.substringAfterLast('.', "").lowercase()
+        // a .jslw file – recognised by its extension, its type or the JSLW library
+        val jslw = ext == "jslw" || contentResolver.getType(uri) == com.jslworks.jslw.android.JslwMedia.MIME ||
+            (ext !in Song.SCAN_EXT && com.jslworks.jslw.android.JslwMedia.sniff(this, uri))
+        if (jslw) {
+            ext = "jslw"; if (!name.endsWith(".jslw", true)) name = name.substringBeforeLast('.') + ".jslw"
+            if (!com.jslworks.jslw.android.JslwMedia.canPlay) android.widget.Toast.makeText(this, "Playing .jslw files needs Android 6 or newer", android.widget.Toast.LENGTH_LONG).show()
+        }
         if (ext.isEmpty()) ext = when (contentResolver.getType(uri)) {
             "audio/flac" -> "flac"; "audio/x-wav", "audio/wav" -> "wav"; "audio/aiff", "audio/x-aiff" -> "aiff"
             "audio/mp4" -> "m4a"; "audio/ogg" -> "ogg"; else -> "mp3"
         }
+        var title = name.substringBeforeLast('.'); var artist = Song.UNKNOWN; var album = ""
+        if (jslw) try {
+            com.jslworks.jslw.android.JslwMedia.open(this, uri).use { rd ->
+                com.jslworks.jslw.android.JslwMedia.meta(rd)?.let { m -> m.title?.let { title = it }; m.artist?.let { artist = it }; m.album?.let { album = it } }
+            }
+        } catch (e: Exception) { artist = "Locked · JSLW" }
         val dur = try {
             val r = android.media.MediaMetadataRetriever()
-            r.setDataSource(this, uri)
+            if (jslw) com.jslworks.jslw.android.JslwMedia.setSource(r, this, uri) else r.setDataSource(this, uri)
             val d = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
             r.release(); d
         } catch (e: Exception) { 0L }
         return Song(
             id = -(MediaScanner.stableHash(uri.toString()) and Long.MAX_VALUE) - 1,
-            title = name.substringBeforeLast('.'), artist = Song.UNKNOWN, album = "", albumId = 0,
+            title = title, artist = artist, album = album, albumId = 0,
             albumArtist = "", genre = "", year = 0, track = 0, duration = dur,
             path = "/opened/" + if (name.contains('.')) name else "$name.$ext", folder = "/opened",
             dateAdded = System.currentTimeMillis() / 1000, mime = contentResolver.getType(uri) ?: "audio/*", size = size, uri = uri,

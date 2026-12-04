@@ -54,6 +54,7 @@
         <package android:name="com.jslw.airshare" />
     </queries>
 
+    
     <application
         android:name=".GenZApp"
         android:allowBackup="true"
@@ -95,6 +96,24 @@
                 <data android:scheme="content" />
                 <data android:scheme="file" />
                 <data android:mimeType="audio/*" />
+            </intent-filter>
+            <!-- .jslw (JSLW apps) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/x-jslw" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.jslw" />
+                <data android:pathPattern=".*\\..*\\.jslw" />
             </intent-filter>
         </activity>
 

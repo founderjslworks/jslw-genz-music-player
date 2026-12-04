@@ -40,6 +40,8 @@ jobs:
           GENZ_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           GENZ_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           GENZ_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # private JSLW libraries (GitHub Packages): classic token with read:packages
+          JSLW_PACKAGES_TOKEN: ${{ secrets.JSLW_PACKAGES_TOKEN }}
         run: |
           chmod +x gradlew
           set -o pipefail

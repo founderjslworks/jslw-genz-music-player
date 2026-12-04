@@ -23,6 +23,7 @@ abstract class BaseActivity : AppCompatActivity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         SongDelete.onResult(this, requestCode, resultCode)
+        JslwProtect.onResult(this, requestCode, resultCode)
     }
 
     protected val skin: Skin get() = SkinManager.current
