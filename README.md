@@ -21,6 +21,8 @@ with no internet permission at all.
 
 ![GEN-Z Music on Android](docs/screenshots/hero.jpg)
 
+![What's new in GEN-Z Music – Android Auto, car tuning, SoundFit and more](docs/screenshots/whats_new.jpg)
+
 
 ## What's new in 1.9.24
 
@@ -279,6 +281,10 @@ with no internet permission at all.
 | <img src="docs/screenshots/07_themes.jpg" width="200"> | <img src="docs/screenshots/08_theme_editor.jpg" width="200"> | <img src="docs/screenshots/15_favourite_celebration.jpg" width="200"> | <img src="docs/screenshots/14_lock_screen.jpg" width="200"> |
 | **Bollywood Nights** | **Synthwave '84** | **Retro Clickwheel** | **Cassette '84** |
 | <img src="docs/screenshots/theme_bollywood_nights_np.jpg" width="200"> | <img src="docs/screenshots/theme_synthwave_84_np.jpg" width="200"> | <img src="docs/screenshots/theme_retro_clickwheel_np.jpg" width="200"> | <img src="docs/screenshots/theme_cassette_84_np.jpg" width="200"> |
+| **SoundFit – tune to my ears** | **Lyrics (tool glows when on)** | | |
+| <img src="docs/screenshots/16_soundfit.jpg" width="200"> | <img src="docs/screenshots/04_lyrics.jpg" width="200"> | | |
+
+![GEN-Z Music in landscape](docs/screenshots/landscape.jpg)
 
 <sub>Screenshots use original demo songs and covers made for the user guide.</sub>
 
