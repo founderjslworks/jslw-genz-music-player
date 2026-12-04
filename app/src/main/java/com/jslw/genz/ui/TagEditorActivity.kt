@@ -70,8 +70,8 @@ class TagEditorActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         val s = Library.song(intent.getLongExtra("song", 0)) ?: run { finish(); return }
         song = s
-        // .jslw details live inside the sealed file (AIr grab writes them); GEN-Z never rewrites it
-        if (s.isJslw) { toast("Details of JSLW secure songs are set by AIr grab"); finish(); return }
+        // .jslw: the sealed file is never rewritten – covers and details you choose are kept in GEN-Z
+        // ("write into the file" stays off for these songs)
         setContentView(R.layout.activity_tag_editor)
         setupScreen(findViewById(R.id.root))
         header("Edit tags", R.drawable.ic_check) { save() }
@@ -91,7 +91,7 @@ class TagEditorActivity : BaseActivity() {
         // on by default (remembers your last choice): found covers and details go into the song itself
         writeFile.isChecked = writable && com.jslw.genz.data.Prefs.tagWriteFile
         writeFile.setOnCheckedChangeListener { _, v -> if (writeFile.isEnabled) com.jslw.genz.data.Prefs.tagWriteFile = v }
-        if (!writable) writeFile.text = "Writing into the file works for MP3, FLAC and Opus/Ogg (edits are still saved in GEN-Z)"
+        if (!writable) writeFile.text = if (s.isJslw) "JSLW secure song: the cover and details you choose are kept in GEN-Z – the sealed file isn't changed" else "Writing into the file works for MP3, FLAC and Opus/Ogg (edits are still saved in GEN-Z)"
         findViewById<android.view.View>(R.id.tagPickArt).setOnClickListener { pickImage.launch(arrayOf("image/*")) }
         findViewById<android.view.View>(R.id.tagFindOnline).setOnClickListener { findOnline(null) }
         if (intent.getBooleanExtra("online", false) && savedInstanceState == null) findOnline(null)

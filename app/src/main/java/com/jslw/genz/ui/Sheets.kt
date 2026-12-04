@@ -101,10 +101,10 @@ object Sheets {
         }
         opts += Option(R.drawable.ic_album, "Go to album") { openInMain(a, MainActivity.EXTRA_ALBUM, Library.albumOf(s)?.id ?: s.albumId) }
         opts += Option(R.drawable.ic_artist, "Go to artist") { openInMain(a, MainActivity.EXTRA_ARTIST, s.artist) }
-        if (!s.isJslw) opts += Option(R.drawable.ic_edit, "Edit tags & cover") {
+        opts += Option(R.drawable.ic_edit, "Edit tags & cover") {
             a.startActivity(Intent(a, TagEditorActivity::class.java).putExtra("song", s.id))
         }
-        if (!s.isJslw) opts += Option(R.drawable.ic_search, "Find cover & details online") {
+        opts += Option(R.drawable.ic_search, "Find cover & details online") {
             a.startActivity(Intent(a, TagEditorActivity::class.java).putExtra("song", s.id).putExtra("online", true))
         }
         if (!s.isJslw) opts += Option(R.drawable.ic_cut, "Make ringtone") {
