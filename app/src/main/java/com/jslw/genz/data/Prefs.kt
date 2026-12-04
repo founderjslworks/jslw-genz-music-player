@@ -206,6 +206,20 @@ object Prefs {
     fun carModel(device: String): String = s("car_model_$device", "")
     fun setCarModel(device: String, m: String) = put { putString("car_model_$device", m) }
 
+    /** Car profiles (JSON array) and the one switched on now, with the settings to give back afterwards. */
+    var carProfiles: String
+        get() = s("car_profiles", "")
+        set(v) = put { putString("car_profiles", v) }
+    var carProfileActive: String
+        get() = s("car_profile_active", "")
+        set(v) = put { putString("car_profile_active", v) }
+    var carProfileRestore: String
+        get() = s("car_profile_restore", "")
+        set(v) = put { putString("car_profile_restore", v) }
+    /** True when the active profile switched on by itself (so it also switches off by itself). */
+    var carProfileAuto: Boolean
+        get() = b("car_profile_auto", false)
+        set(v) = put { putBoolean("car_profile_auto", v) }
     /** "Protect as .jslw": original path → name of its protected copy (so the library shows each song once). */
     var protectedCopies: Map<String, String>
         get() = (sp.getStringSet("jslw_copies", emptySet()) ?: emptySet()).mapNotNull { e ->

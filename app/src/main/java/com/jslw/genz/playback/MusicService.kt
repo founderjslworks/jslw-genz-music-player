@@ -154,6 +154,15 @@ class MusicService : MediaBrowserServiceCompat() {
         AudioPlus.changed(this)
         // re-tune the JSLW Sound Engine when headphones / Bluetooth / speaker change
         if (Build.VERSION.SDK_INT >= 23) try { am.registerAudioDeviceCallback(routeCallback as android.media.AudioDeviceCallback, handler) } catch (_: Throwable) {}
+        // car profiles: Android Auto (car mode) and the car's Bluetooth connecting / disconnecting
+        try {
+            val f = android.content.IntentFilter().apply {
+                addAction(android.app.UiModeManager.ACTION_ENTER_CAR_MODE); addAction(android.app.UiModeManager.ACTION_EXIT_CAR_MODE)
+                addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED); addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            }
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(carReceiver, f, RECEIVER_EXPORTED) else registerReceiver(carReceiver, f)
+        } catch (_: Exception) {}
+        handler.postDelayed({ com.jslw.genz.audio.CarProfiles.evaluate(this) }, 2500)
         sendBroadcast(Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).apply {
             putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
             putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
@@ -222,6 +231,7 @@ class MusicService : MediaBrowserServiceCompat() {
         shake.setActive(false)
         floating.hide()
         if (Build.VERSION.SDK_INT >= 23) try { am.unregisterAudioDeviceCallback(routeCallback as android.media.AudioDeviceCallback) } catch (_: Throwable) {}
+        try { unregisterReceiver(carReceiver) } catch (_: Exception) {}
         fx.release()
         sessionHolder?.release()
         sendBroadcast(Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION).apply {
@@ -1000,12 +1010,23 @@ class MusicService : MediaBrowserServiceCompat() {
                     it.type == android.media.AudioDeviceInfo.TYPE_USB_DEVICE)
             } == true
             if (car) handler.postDelayed({ refreshForCar() }, 1200)
+            handler.postDelayed({ com.jslw.genz.audio.CarProfiles.evaluate(this@MusicService) }, 1800)
         }
         override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>?) {
             if (Prefs.seOn) handler.postDelayed({ effectsChanged() }, 300)
             if (Prefs.apOn) handler.postDelayed({ AudioPlus.changed(this@MusicService) }, 300)
+            handler.postDelayed({ com.jslw.genz.audio.CarProfiles.evaluate(this@MusicService) }, 1800)
         }
     } else null
+
+    private val carReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (i.action == android.app.UiModeManager.ACTION_EXIT_CAR_MODE || i.action == android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
+                com.jslw.genz.audio.CarProfiles.autoClient = false
+            handler.removeCallbacks(carCheck); handler.postDelayed(carCheck, 1500)
+        }
+    }
+    private val carCheck = Runnable { com.jslw.genz.audio.CarProfiles.evaluate(this) }
 
     /** A car / Bluetooth unit connected: make sure it finds a live, up-to-date session it can control. */
     private fun refreshForCar() {
@@ -1110,6 +1131,11 @@ class MusicService : MediaBrowserServiceCompat() {
     // ================================================================ Android Auto / media browser
     override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot {
         if (!AutoBrowse.trusted(this, clientPackageName, clientUid)) return BrowserRoot(AutoBrowse.EMPTY_ROOT, null)
+        if (clientPackageName == "com.google.android.projection.gearhead") {
+            // Android Auto connected: car profiles may switch on
+            com.jslw.genz.audio.CarProfiles.autoClient = true
+            handler.postDelayed({ com.jslw.genz.audio.CarProfiles.evaluate(this) }, 500)
+        }
         // Android 11+ media resumption asks only for the last song
         if (rootHints?.getBoolean(BrowserRoot.EXTRA_RECENT) == true) return BrowserRoot(AutoBrowse.RECENT_ROOT, Bundle().apply { putBoolean(BrowserRoot.EXTRA_RECENT, true) })
         return BrowserRoot(AutoBrowse.ROOT, AutoBrowse.rootExtras())

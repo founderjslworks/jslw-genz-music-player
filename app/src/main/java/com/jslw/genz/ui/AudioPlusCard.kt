@@ -23,6 +23,7 @@ import com.jslw.genz.R
 import com.jslw.genz.audio.AudioPlus
 import com.jslw.genz.audio.AutoSound
 import com.jslw.genz.data.Prefs
+import com.jslw.genz.util.toast
 import com.jslw.genz.playback.MusicService
 import com.jslw.genz.skin.SkinManager
 import com.jslw.genz.skin.SkinPainter
@@ -150,6 +151,88 @@ object AudioPlusCard {
             Touch.confirm(v); AudioPlus.setKind(k); outIcon(); carVis()
         }
         body.addView(cars); body.addView(carNote)
+        // ---- Car profiles: whole Audio+ setups that switch on when this car connects, and back off afterwards
+        body.addView(label("Car profiles"))
+        val profBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(profBox)
+        fun profiles() {
+            profBox.removeAllViews()
+            val list = com.jslw.genz.audio.CarProfiles.all()
+            val on = com.jslw.genz.audio.CarProfiles.active
+            profBox.addView(note(if (on != null) "On now: $on – your own settings come back when the car disconnects."
+                else "A profile switches on by itself when its car connects (Bluetooth name or Android Auto) and gives your settings back afterwards."))
+            for (p in list) {
+                val row = text((if (p.name == on) "● " else "") + p.name, 15f, true).apply {
+                    setPadding(px(12), px(10), px(12), px(10))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = px(14).toFloat(); setColor(0x14FFFFFF)
+                        if (p.name == on) setStroke(px(2), com.jslw.genz.skin.SkinManager.current.accent)
+                    }
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(8) }
+                }
+                profBox.addView(row)
+                profBox.addView(note("Cars: " + (p.match.joinToString().ifEmpty { "none linked" }) + if (p.androidAuto) " · Android Auto" else ""))
+                row.setOnClickListener {
+                    Touch.confirm(row)
+                    val m = android.widget.PopupMenu(a, row)
+                    m.menu.add(if (p.name == on) "Switch off (my settings back)" else "Apply now")
+                    m.menu.add("Save current settings into it"); m.menu.add("Rename"); m.menu.add("Link to the car connected now")
+                    m.menu.add(if (p.androidAuto) "Don't switch on with Android Auto" else "Switch on with Android Auto")
+                    m.menu.add("Delete")
+                    m.setOnMenuItemClickListener { item ->
+                        val all = com.jslw.genz.audio.CarProfiles.all(); val me = all.first { it.name == p.name }
+                        when (item.title.toString()) {
+                            "Apply now" -> { com.jslw.genz.audio.CarProfiles.activate(me); a.recreate() }
+                            "Switch off (my settings back)" -> { com.jslw.genz.audio.CarProfiles.deactivate(); a.recreate() }
+                            "Save current settings into it" -> { me.settings = com.jslw.genz.audio.CarProfiles.capture(); com.jslw.genz.audio.CarProfiles.save(all); a.toast("Saved into ${me.name}") }
+                            "Rename" -> {
+                                val et = android.widget.EditText(a).apply { setText(me.name); setSelection(me.name.length) }
+                                com.google.android.material.dialog.MaterialAlertDialogBuilder(a).setTitle("Rename car profile").setView(et)
+                                    .setPositiveButton("Save") { _, _ ->
+                                        val n = et.text.toString().trim()
+                                        if (n.isNotEmpty() && all.none { it !== me && it.name == n }) {
+                                            if (Prefs.carProfileActive == me.name) Prefs.carProfileActive = n
+                                            me.name = n; com.jslw.genz.audio.CarProfiles.save(all); profiles()
+                                        }
+                                    }.setNegativeButton("Cancel", null).show()
+                            }
+                            "Link to the car connected now" -> {
+                                val names = com.jslw.genz.audio.CarProfiles.connectedNames(a)
+                                if (names.isEmpty()) a.toast("Connect to the car's Bluetooth first")
+                                else com.google.android.material.dialog.MaterialAlertDialogBuilder(a).setTitle("Link ${me.name} to")
+                                    .setItems(names.toTypedArray()) { _, w -> if (names[w] !in me.match) me.match += names[w]; com.jslw.genz.audio.CarProfiles.save(all); profiles() }
+                                    .show()
+                            }
+                            "Delete" -> { if (Prefs.carProfileActive == me.name) com.jslw.genz.audio.CarProfiles.deactivate(); all.remove(me); com.jslw.genz.audio.CarProfiles.save(all); profiles() }
+                            else -> { me.androidAuto = !me.androidAuto; com.jslw.genz.audio.CarProfiles.save(all); profiles() }
+                        }
+                        true
+                    }
+                    m.show()
+                }
+            }
+            profBox.addView(com.google.android.material.button.MaterialButton(a, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                text = "Save current as car profile"; isAllCaps = false
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(10) }
+                setOnClickListener {
+                    val et = android.widget.EditText(a).apply { hint = "e.g. MG Comet" }
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(a).setTitle("New car profile").setView(et)
+                        .setMessage("Saves everything in Audio+ as it is now. Link it to the car's Bluetooth afterwards.")
+                        .setPositiveButton("Save") { _, _ ->
+                            val n = et.text.toString().trim(); val all = com.jslw.genz.audio.CarProfiles.all()
+                            if (n.isEmpty() || all.any { it.name == n }) a.toast("Choose a new name")
+                            else {
+                                // link it to the car only when the output is a car (never to earphones)
+                                val names = if (AudioPlus.kind == AudioPlus.KIND_CAR) com.jslw.genz.audio.CarProfiles.connectedNames(a) else emptyList()
+                                all += com.jslw.genz.audio.CarProfiles.Profile(n, names.toMutableList(), AudioPlus.kind == AudioPlus.KIND_CAR, com.jslw.genz.audio.CarProfiles.capture())
+                                com.jslw.genz.audio.CarProfiles.save(all); profiles()
+                            }
+                        }.setNegativeButton("Cancel", null).show()
+                }
+            })
+        }
+        profiles()
+        com.jslw.genz.audio.CarProfiles.listener = { a.runOnUiThread { if (!a.isFinishing) a.recreate() } }
         body.addView(note("Tell Audio+ what this is – speakers, soundbars and cars get gentler bass so songs never boom or pump; a soundbar also gets a wider stage and clearer voices. Everything you choose is remembered for this device."))
         if (AudioPlus.bluetooth) body.addView(note("Tip: keep your earphones' own EQ on Default / Balanced, so two equalizers don't fight."))
         AudioPlus.phoneEffects()?.let { body.addView(note("This phone also has $it. If the sound feels too strong or thin, switch $it off while using Audio+.")) }
