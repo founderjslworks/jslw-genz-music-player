@@ -60,6 +60,19 @@ else:
 PY
 }
 
+# ---- quick run: only the newest screens (workflow input "only") ----
+if [ -n "$SHOTS_ONLY" ]; then
+  shot 01_home home vivid_genz
+  shot 04_lyrics lyrics vivid_genz theme 10
+  shot 16_soundfit soundfit vivid_genz
+  adb shell settings put system accelerometer_rotation 0
+  adb shell settings put system user_rotation 1
+  shot 17_landscape_home home vivid_genz
+  shot 18_landscape_player nowplaying vivid_genz theme 9
+  adb shell settings put system user_rotation 0
+  exit 0
+fi
+
 # ---- core screens (default theme) ----
 shot 01_home home vivid_genz
 shot 02_album_flow albumflow vivid_genz theme 7

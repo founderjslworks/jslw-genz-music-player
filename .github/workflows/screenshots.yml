@@ -4,6 +4,11 @@ name: Screenshots
 # of every screen, theme and cover effect. Results are pushed to the "screenshots" branch.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Quick run: only the newest screens (any text)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -52,7 +57,7 @@ jobs:
           force-avd-creation: false
           emulator-boot-timeout: 1200
           emulator-options: -no-window -no-snapshot-save -noaudio -no-boot-anim -camera-back none -gpu swiftshader_indirect
-          script: mkdir -p shots && bash scripts/shots.sh 2>&1 | tee shots/log.txt
+          script: mkdir -p shots && SHOTS_ONLY="${{ inputs.only }}" bash scripts/shots.sh 2>&1 | tee shots/log.txt
 
       - name: Publish screenshots branch
         if: always()
