@@ -25,6 +25,12 @@ class ArtProvider : ContentProvider() {
         if (segs.size != 2 || segs[0] != "song") throw FileNotFoundException()
         val id = segs[1].toLongOrNull() ?: throw FileNotFoundException()
         val song = Library.song(id) ?: throw FileNotFoundException()
+        if (com.jslw.genz.jslw.JslwLink.isJslw(song.uri)) {
+            val bmp = ArtLoader.loadSync(ctx, song, 480) ?: throw FileNotFoundException()
+            val (read, write) = ParcelFileDescriptor.createPipe()
+            Thread { ParcelFileDescriptor.AutoCloseOutputStream(write).use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) } }.start()
+            return read
+        }
         val dir = File(ctx.cacheDir, "auto_art").apply { mkdirs() }
         // one file per album (or per song for scanner-only tracks), refreshed when the cover is edited
         val custom = ArtLoader.customCoverFile(ctx, song)

@@ -24,6 +24,10 @@ with no internet permission at all.
 ![What's new in GEN-Z Music – Android Auto, car tuning, SoundFit and more](docs/screenshots/whats_new.jpg)
 
 
+## What's new in 1.9.25
+
+- **Songs from AIr grab** – songs saved with AIr grab (JSL WORKS' downloader) show up in your library with their covers and tags and play like any other song, including in Android Auto. Needs AIr grab on the phone.
+
 ## What's new in 1.9.24
 
 - **All your songs** – songs that Android doesn't flag as "music" (saved by downloaders in Download, Documents or app folders) now show up; only ringtones, alarms, notification sounds and voice recordings are left out.

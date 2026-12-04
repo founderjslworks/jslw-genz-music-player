@@ -52,6 +52,7 @@
     <!-- AIR share (JSL WORKS file sharing): lets GEN-Z see it is installed, Android 11+ -->
     <queries>
         <package android:name="com.jslw.airshare" />
+        <provider android:authorities="airgrab.jslw.provider" />
     </queries>
 
     <application
