@@ -27,6 +27,7 @@ with no internet permission at all.
 ## What's new in 1.9.27
 
 - **Car profiles** – complete JSLW Audio+ setups that switch on by themselves when your car connects (its Bluetooth or Android Auto) and give your own settings back when it disconnects. Rename them, link them to a car, save the current settings into them, or create one from the current settings. Includes **Nissan Magnite** (Happy · Modes Auto · Preset's room 100 % · Detail and Dynamics restore · Hi-Fi with loudness compensation and true-peak protection · Magnite cabin tuning).
+- **Move originals to backup** (Settings › Library) – once songs are protected, their original files move to Music/GEN-Z Originals: out of your library and other players, but not deleted – delete that folder yourself when you're sure. Each original is copied and checked before it is moved; Android asks once for files other apps saved.
 - **Fixed:** JSLW secure songs stopped after a few seconds and skipped to the next song.
 - **Fixed:** "Find cover & details online" and "Edit tags & cover" are back for JSLW secure songs – the high-quality cover and details are kept in GEN-Z; the sealed file isn't changed.
 

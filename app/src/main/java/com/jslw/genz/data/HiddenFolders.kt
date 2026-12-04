@@ -20,9 +20,10 @@ object HiddenFolders {
         val calls = Prefs.hideCallRecordings
         val wa = Prefs.hideWhatsAppAudio
         val mine = custom()
-        if (!calls && !wa && mine.isEmpty()) return { true }
         return { s ->
             val dir = s.path.substringBeforeLast('/', s.folder)
+            // the backup of originals moved out after "Protect as .jslw" never shows in the library
+            !dir.contains("/" + com.jslw.genz.ui.OriginalsBackup.FOLDER) &&
             !(calls && isCallRecording(dir)) && !(wa && isWhatsAppAudio(dir)) &&
                 mine.none { dir == it || dir.startsWith("$it/") }
         }

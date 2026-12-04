@@ -378,6 +378,10 @@ class SettingsActivity : BaseActivity() {
             if (com.jslw.genz.playback.ProtectService.running) "Working in the background – see the notification"
             else "${Library.songs.count { !it.isJslw && !JslwProtect.isProtected(it) }} songs not protected yet · originals are kept"
         }) { JslwProtect.confirm(this, Library.songs) }
+        items += Item.Action("Move originals to backup", {
+            val n = Library.protectedOriginals.size
+            if (n == 0) "Nothing to move" else "$n protected songs still have their original here · moves them to Music/${OriginalsBackup.FOLDER}"
+        }) { OriginalsBackup.confirm(this) }
         items += Item.Toggle("Show originals of protected songs", "Off = each song appears once (its protected copy)",
             { Prefs.showProtectedOriginals }, { Prefs.showProtectedOriginals = it; Library.load(this) })
         items += Item.Action("JSLW secure files (.jslw)", { com.jslw.media.format.android.JslwAndroid.status(this) }) {

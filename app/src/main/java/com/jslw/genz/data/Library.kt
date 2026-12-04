@@ -16,6 +16,8 @@ import java.util.concurrent.Executors
 /** In-memory music library, built in the background and grouped for classic browsing. */
 object Library {
     @Volatile var songs: List<Song> = emptyList(); private set
+    /** Originals whose protected (.jslw) copy is in the library – hidden from it, still on the phone. */
+    @Volatile var protectedOriginals: List<Song> = emptyList(); private set
     /** Songs that were new in the last scan (for "N new songs" after a refresh). */
     @Volatile var lastNew = 0; private set
     @Volatile var albums: List<Album> = emptyList(); private set
@@ -115,6 +117,7 @@ object Library {
         val present = found.filter { it.isJslw }.mapTo(HashSet()) { it.path.substringAfterLast('/') }
         val sealed: (Song) -> Boolean = { s -> !Prefs.showProtectedOriginals && !s.isJslw && copies[s.path]?.let { it in present } == true }
         val all = found.filter { (it.duration == 0L || it.duration >= minMs) && visible(it) && !sealed(it) }
+        protectedOriginals = found.filter { !it.isJslw && copies[it.path]?.let { c -> c in present } == true }
         report = Report(found.size, found.count { it.duration in 1 until minMs }, found.count { !visible(it) }, all.size)
         val overriddenAlbum = HashSet<Long>()
         for (s in all) overrides[s.id]?.let { o ->
