@@ -98,11 +98,11 @@ class ProtectService : Service() {
             for ((i, s) in retry.withIndex()) { if (cancel) break; one(s, songs.size - retry.size + i, true) }
         } catch (e: Throwable) {
             failed = songs.size - done
-            if ("" !in errors) errors[""] = ("\u0001" + (e.message ?: e.javaClass.simpleName)))
+            if ("" !in errors) errors[""] = "\u0001" + (e.message ?: e.javaClass.simpleName)
         }
-        Prefs.protectErrors = errors.values.toSet()
-        if (cancel) Prefs.protectQueue = emptySet()
         finally {
+            Prefs.protectErrors = errors.values.toSet()
+            if (cancel) Prefs.protectQueue = emptySet()
             running = false
             try { wl.release() } catch (_: Exception) {}
             Library.load(this)
