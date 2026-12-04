@@ -225,6 +225,14 @@ object Prefs {
         get() = (sp.getStringSet("jslw_copies", emptySet()) ?: emptySet()).mapNotNull { e ->
             e.split('\u0001').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
         set(v) = put { putStringSet("jslw_copies", v.map { it.key + "\u0001" + it.value }.toSet()) }
+    /** Songs (paths) still waiting in "Protect all" – kept so the work carries on if the phone stops it. */
+    var protectQueue: Set<String>
+        get() = sp.getStringSet("jslw_queue", emptySet())?.toSet() ?: emptySet()
+        set(v) = put { putStringSet("jslw_queue", v) }
+    /** Songs that couldn't be protected in the last run, with the reason ("title\u0001reason"). */
+    var protectErrors: Set<String>
+        get() = sp.getStringSet("jslw_errors", emptySet())?.toSet() ?: emptySet()
+        set(v) = put { putStringSet("jslw_errors", v) }
     /** Originals whose protected copy matched byte for byte at the last check. */
     var jslwVerified: Set<String>
         get() = sp.getStringSet("jslw_verified", emptySet())?.toSet() ?: emptySet()

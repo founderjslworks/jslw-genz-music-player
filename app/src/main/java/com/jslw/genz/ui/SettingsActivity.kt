@@ -379,6 +379,15 @@ class SettingsActivity : BaseActivity() {
             if (com.jslw.genz.playback.ProtectService.running) "Working in the background – see the notification"
             else "${Library.songs.count { !it.isJslw && !JslwProtect.isProtected(it) }} songs not protected yet · originals are kept"
         }) { JslwProtect.confirm(this, Library.songs) }
+        if (Prefs.protectErrors.isNotEmpty()) items += Item.Action("Songs that couldn't be protected",
+            { "${Prefs.protectErrors.size} in the last run · tap to see why and try again" }) {
+            val lines = Prefs.protectErrors.map { e -> e.split('\u0001').let { "• " + it[0].ifBlank { "All songs" } + " – " + it.getOrElse(1) { "" } } }
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("Couldn't be protected")
+                .setMessage(lines.joinToString("\n"))
+                .setPositiveButton("Try again") { _, _ -> Prefs.protectErrors = emptySet(); JslwProtect.confirm(this, Library.songs) }
+                .setNeutralButton("Clear") { _, _ -> Prefs.protectErrors = emptySet(); recreate() }
+                .setNegativeButton("Close", null).show()
+        }
         items += Item.Action("Check protected songs", { JslwManage.summary() }) { JslwManage.check(this) }
         items += Item.Action("Delete original files", {
             val n = Library.protectedOriginals.count { it.path in Prefs.jslwVerified }

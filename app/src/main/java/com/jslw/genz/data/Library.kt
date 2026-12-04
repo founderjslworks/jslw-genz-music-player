@@ -18,6 +18,8 @@ object Library {
     @Volatile var songs: List<Song> = emptyList(); private set
     /** Originals whose protected (.jslw) copy is in the library – hidden from it, still on the phone. */
     @Volatile var protectedOriginals: List<Song> = emptyList(); private set
+    /** File names of the JSLW secure songs on the phone right now. */
+    @Volatile var jslwNames: Set<String> = emptySet(); private set
     /** Songs that were new in the last scan (for "N new songs" after a refresh). */
     @Volatile var lastNew = 0; private set
     @Volatile var albums: List<Album> = emptyList(); private set
@@ -57,6 +59,8 @@ object Library {
                 lastLoad = android.os.SystemClock.elapsedRealtime()
                 pending = false
                 main.post { listeners.forEach { it() } }
+                // "Protect all" stopped by the phone (battery saver, restart): carry on where it left off
+                if (Prefs.protectQueue.isNotEmpty()) main.post { com.jslw.genz.playback.ProtectService.resume(app) }
                 if (again) { again = false; main.post { load(app) } }
             }
         }
@@ -115,6 +119,7 @@ object Library {
         val found = base + extra
         val copies = Prefs.protectedCopies
         val present = found.filter { it.isJslw }.mapTo(HashSet()) { it.path.substringAfterLast('/') }
+        jslwNames = present
         val sealed: (Song) -> Boolean = { s -> !Prefs.showProtectedOriginals && !s.isJslw && copies[s.path]?.let { it in present } == true }
         val all = found.filter { (it.duration == 0L || it.duration >= minMs) && visible(it) && !sealed(it) }
         protectedOriginals = found.filter { !it.isJslw && copies[it.path]?.let { c -> c in present } == true }

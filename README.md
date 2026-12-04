@@ -28,6 +28,8 @@ with no internet permission at all.
 - **Write into JSLW secure songs:** Edit tags & cover can now save the details and cover into the protected song itself – it stays protected and is checked after saving.
 - **Find cover & details online works for secure songs:** GEN-Z now reads the tags inside a secure song, so the YouTube link, downloader details and embedded cover are found again.
 - **Covers for secure songs:** a cover stored inside the protected song is shown when there's no separate one.
+- **Protect all finishes the whole library:** if the phone stops the work (battery saver on OPPO / realme and others), GEN-Z carries on where it left off. Songs that fail get a second try, and Settings › JSLW secure songs lists any that still couldn't be protected, with the reason. GEN-Z asks once to be allowed to run in the background.
+- **No more skipped songs:** a song whose protected copy was deleted is protected again instead of being counted as done.
 
 ## What's new in 1.9.27
 

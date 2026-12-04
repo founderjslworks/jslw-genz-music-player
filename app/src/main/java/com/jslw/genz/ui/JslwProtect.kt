@@ -69,6 +69,12 @@ object JslwProtect {
             .setPositiveButton("Protect") { _, _ ->
                 if (batch) {
                     com.jslw.genz.playback.ProtectService.start(a, songs.map { it.id }.toLongArray())
+                    // phones like OPPO / realme stop long background work unless GEN-Z is allowed to run
+                    try {
+                        val pm = a.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                        if (!pm.isIgnoringBatteryOptimizations(a.packageName)) a.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + a.packageName)))
+                    } catch (_: Exception) {}
                     a.toast("Protecting ${songs.size} songs in the background")
                 } else run(a, songs, remove.isChecked)
             }
@@ -108,7 +114,7 @@ object JslwProtect {
     /** Seals one song with the JSLW Media Format library (it checks the new file against the original itself). */
     @android.annotation.SuppressLint("NewApi")
     /** True when this song already has a protected copy. */
-    fun isProtected(s: Song) = Prefs.protectedCopies.containsKey(s.path)
+    fun isProtected(s: Song) = Prefs.protectedCopies[s.path]?.let { it in Library.jslwNames } == true
 
     /** Protects one song and remembers its copy, so the library shows the song once (the protected copy). */
     @android.annotation.SuppressLint("NewApi")
