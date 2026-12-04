@@ -206,6 +206,15 @@ object Prefs {
     fun carModel(device: String): String = s("car_model_$device", "")
     fun setCarModel(device: String, m: String) = put { putString("car_model_$device", m) }
 
+    /** "Protect as .jslw": original path → name of its protected copy (so the library shows each song once). */
+    var protectedCopies: Map<String, String>
+        get() = (sp.getStringSet("jslw_copies", emptySet()) ?: emptySet()).mapNotNull { e ->
+            e.split('\u0001').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+        set(v) = put { putStringSet("jslw_copies", v.map { it.key + "\u0001" + it.value }.toSet()) }
+    var showProtectedOriginals: Boolean
+        get() = b("show_jslw_originals", false)
+        set(v) = put { putBoolean("show_jslw_originals", v) }
+
     /** Tag editor: write found covers and details into the music file itself (MP3, FLAC, Opus/Ogg). */
     var tagWriteFile: Boolean
         get() = b("tag_write_file", true)

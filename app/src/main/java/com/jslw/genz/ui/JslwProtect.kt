@@ -20,6 +20,7 @@ import com.jslw.media.format.android.JslwAndroid
 import com.jslw.media.format.android.JslwProtector
 import com.jslw.genz.audio.TagIO
 import com.jslw.genz.data.Library
+import com.jslw.genz.data.Prefs
 import com.jslw.genz.model.Song
 import com.jslw.genz.util.toast
 import java.io.File
@@ -36,8 +37,9 @@ object JslwProtect {
     private var pendingDelete: List<Song> = emptyList()
 
     fun confirm(a: Activity, all: List<Song>) {
-        val songs = all.filter { !it.isJslw && it.id != 0L }
+        val songs = all.filter { !it.isJslw && it.id != 0L && !isProtected(it) }
         if (songs.isEmpty()) { a.toast("Already protected"); return }
+        val batch = songs.size > 1
         if (!JslwAndroid.canPlay) { a.toast("Protecting songs needs Android 6 or newer"); return }
         val d = a.resources.displayMetrics.density
         val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; val p = (22 * d).toInt(); setPadding(p, (8 * d).toInt(), p, 0) }
@@ -56,11 +58,20 @@ object JslwProtect {
             text = "Remove the originals after they're checked"; isChecked = false
             setPadding(paddingLeft, (10 * d).toInt(), paddingRight, paddingBottom)
         }
-        box.addView(remove)
+        if (!batch) box.addView(remove)
+        else box.addView(TextView(a).apply {
+            textSize = 13f; setPadding(0, (10 * d).toInt(), 0, 0)
+            text = "Your phone does this in the background (see the notification) – you can keep listening. Originals are kept; songs already protected are skipped."
+        })
         MaterialAlertDialogBuilder(a)
             .setTitle(if (songs.size == 1) "Protect \"${songs[0].title}\" as .jslw?" else "Protect ${songs.size} songs as .jslw?")
             .setView(box)
-            .setPositiveButton("Protect") { _, _ -> run(a, songs, remove.isChecked) }
+            .setPositiveButton("Protect") { _, _ ->
+                if (batch) {
+                    com.jslw.genz.playback.ProtectService.start(a, songs.map { it.id }.toLongArray())
+                    a.toast("Protecting ${songs.size} songs in the background")
+                } else run(a, songs, remove.isChecked)
+            }
             .setNegativeButton("Cancel", null)
             .show()
     }
@@ -82,7 +93,7 @@ object JslwProtect {
             for ((i, s) in songs.withIndex()) {
                 main.post { label.text = "${i + 1} of ${songs.size} · ${s.title}"; bar.progress = i }
                 if (key == null) { failed += s.title; continue }
-                try { protect(ctx, s, key); done += s } catch (e: Exception) { failed += s.title }
+                try { protectOne(ctx, s, key); done += s } catch (e: Exception) { failed += s.title }
             }
             main.post {
                 try { dlg.dismiss() } catch (_: Exception) {}
@@ -96,7 +107,20 @@ object JslwProtect {
 
     /** Seals one song with the JSLW Media Format library (it checks the new file against the original itself). */
     @android.annotation.SuppressLint("NewApi")
-    private fun protect(ctx: Context, s: Song, key: com.jslw.media.format.LibraryKeyHandle) {
+    /** True when this song already has a protected copy. */
+    fun isProtected(s: Song) = Prefs.protectedCopies.containsKey(s.path)
+
+    /** Protects one song and remembers its copy, so the library shows the song once (the protected copy). */
+    @android.annotation.SuppressLint("NewApi")
+    fun protectOne(ctx: Context, s: Song, key: com.jslw.media.format.LibraryKeyHandle) {
+        val uri = protect(ctx, s, key)
+        val name = try {
+            ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (_: Exception) { null } ?: uri.lastPathSegment ?: return
+        synchronized(this) { Prefs.protectedCopies = Prefs.protectedCopies + (s.path to name) }
+    }
+
+    private fun protect(ctx: Context, s: Song, key: com.jslw.media.format.LibraryKeyHandle): android.net.Uri {
         val meta = linkedMapOf(
             "mime" to s.mime.ifBlank { "audio/" + s.ext }, "name" to s.path.substringAfterLast('/'),
             "title" to s.title, "artist" to s.artist, "album" to s.album, "albumArtist" to s.albumArtist, "genre" to s.genre,
@@ -105,7 +129,7 @@ object JslwProtect {
             "app" to "com.jslw.genz", "source" to "GEN-Z Music " + com.jslw.genz.BuildConfig.VERSION_NAME,
         ).filterValues { it.isNotBlank() }
         val cover: ByteArray? = try { TagIO.embeddedPicture(ctx, s.uri, s.ext) } catch (_: Exception) { null }
-        JslwProtector.protect(ctx, s.uri, s.title.ifBlank { s.path.substringAfterLast('/').substringBeforeLast('.') }, FOLDER, meta, cover, key)
+        return JslwProtector.protect(ctx, s.uri, s.title.ifBlank { s.path.substringAfterLast('/').substringBeforeLast('.') }, FOLDER, meta, cover, key)
     }
 
     // ------------------------------------------------------------------ removing the originals (opt-in)

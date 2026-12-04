@@ -111,7 +111,10 @@ object Library {
         val minMs = Prefs.minDurationSec * 1000L
         val visible = HiddenFolders.filter()
         val found = base + extra
-        val all = found.filter { (it.duration == 0L || it.duration >= minMs) && visible(it) }
+        val copies = Prefs.protectedCopies
+        val present = found.filter { it.isJslw }.mapTo(HashSet()) { it.path.substringAfterLast('/') }
+        val sealed: (Song) -> Boolean = { s -> !Prefs.showProtectedOriginals && !s.isJslw && copies[s.path]?.let { it in present } == true }
+        val all = found.filter { (it.duration == 0L || it.duration >= minMs) && visible(it) && !sealed(it) }
         report = Report(found.size, found.count { it.duration in 1 until minMs }, found.count { !visible(it) }, all.size)
         val overriddenAlbum = HashSet<Long>()
         for (s in all) overrides[s.id]?.let { o ->

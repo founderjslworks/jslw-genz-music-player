@@ -24,6 +24,12 @@ with no internet permission at all.
 ![What's new in GEN-Z Music – Android Auto, car tuning, SoundFit and more](docs/screenshots/whats_new.jpg)
 
 
+## What's new in 1.9.26
+
+- **Protect all songs** (Settings › Library, or long-press an album / folder) – your phone protects the songs one after another in the background, with a progress notification and a Stop button; you can keep listening. Songs already protected are skipped, and originals are always kept.
+- **Each song once** – after a song is protected, the library shows its protected copy instead of listing it twice ("Show originals of protected songs" brings them back).
+- All your other formats (MP3, Opus, FLAC, M4A, WAV, DSD …) keep playing exactly as before.
+
 ## What's new in 1.9.25
 
 - **JSLW secure songs** – songs from JSLW apps (such as AIr grab) play in GEN-Z: in your library, with "Open with GEN-Z" and in Android Auto (Android 6+).
