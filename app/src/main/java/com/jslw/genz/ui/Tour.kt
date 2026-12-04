@@ -68,6 +68,7 @@ object Tour {
             "themes" -> a.startActivity(Intent(a, ThemesActivity::class.java))
             "editor" -> a.startActivity(Intent(a, ThemeEditorActivity::class.java))
             "settings" -> a.startActivity(Intent(a, SettingsActivity::class.java))
+            "soundfit" -> a.startActivity(Intent(a, SoundFitActivity::class.java))
             "search" -> a.startActivity(Intent(a, SearchActivity::class.java).putExtra("q", "neon"))
         }
     }

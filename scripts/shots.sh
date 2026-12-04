@@ -75,6 +75,13 @@ shot 11_albums albums vivid_genz
 shot 12_songs songs vivid_genz theme 8
 shot 13_playlists playlists vivid_genz
 shot 14_lock_screen lock vivid_genz theme 9
+shot 16_soundfit soundfit vivid_genz
+# landscape: two-column home and the wide player
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+shot 17_landscape_home home vivid_genz
+shot 18_landscape_player nowplaying vivid_genz theme 9
+adb shell settings put system user_rotation 0
 
 # ---- themes: home + now playing ----
 for t in dot_matrix glass_aurora soft_ui neo_brutal swiss_mono mesh_gradient clay_pastel midnight_minimal chrome_y2k \
