@@ -1,0 +1,10 @@
+adb: error: failed to copy 'demo/./06_03 Continue?.mp3' to '/sdcard/Music/GENZ/./06_03 Continue?.mp3': remote couldn't create file: Operation not permitted
+adb: error: failed to read copy response: EOF
+[ 32%] /sdcard/Music/GENZ/./01_02 City of Rain.mp3: 88%
+Performing Streamed Install
+Success
+captured 01_home
+captured 04_lyrics
+captured 16_soundfit
+captured 17_landscape_home
+captured 18_landscape_player
