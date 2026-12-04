@@ -225,6 +225,10 @@ object Prefs {
         get() = (sp.getStringSet("jslw_copies", emptySet()) ?: emptySet()).mapNotNull { e ->
             e.split('\u0001').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
         set(v) = put { putStringSet("jslw_copies", v.map { it.key + "\u0001" + it.value }.toSet()) }
+    /** Originals whose protected copy matched byte for byte at the last check. */
+    var jslwVerified: Set<String>
+        get() = sp.getStringSet("jslw_verified", emptySet())?.toSet() ?: emptySet()
+        set(v) = put { putStringSet("jslw_verified", v) }
     var showProtectedOriginals: Boolean
         get() = b("show_jslw_originals", false)
         set(v) = put { putBoolean("show_jslw_originals", v) }

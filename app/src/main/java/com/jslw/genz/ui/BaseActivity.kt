@@ -25,6 +25,7 @@ abstract class BaseActivity : AppCompatActivity() {
         SongDelete.onResult(this, requestCode, resultCode)
         JslwProtect.onResult(this, requestCode, resultCode)
         OriginalsBackup.onResult(this, requestCode, resultCode)
+        JslwManage.onResult(this, requestCode, resultCode)
     }
 
     protected val skin: Skin get() = SkinManager.current

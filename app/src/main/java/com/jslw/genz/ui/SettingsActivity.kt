@@ -374,10 +374,17 @@ class SettingsActivity : BaseActivity() {
         }
 
         items += Item.Section("Library")
+        if (android.os.Build.VERSION.SDK_INT >= 23) items += Item.Section("JSLW secure songs")
         if (android.os.Build.VERSION.SDK_INT >= 23) items += Item.Action("Protect all songs as .jslw", {
             if (com.jslw.genz.playback.ProtectService.running) "Working in the background – see the notification"
             else "${Library.songs.count { !it.isJslw && !JslwProtect.isProtected(it) }} songs not protected yet · originals are kept"
         }) { JslwProtect.confirm(this, Library.songs) }
+        items += Item.Action("Check protected songs", { JslwManage.summary() }) { JslwManage.check(this) }
+        items += Item.Action("Delete original files", {
+            val n = Library.protectedOriginals.count { it.path in Prefs.jslwVerified }
+            if (n == 0) "Only originals whose protected copy is identical – run the check first" else "$n originals checked and safe to delete · can't be undone"
+        }) { JslwManage.deleteOriginals(this) }
+        items += Item.Action("Delete protected (.jslw) copies", { "${Library.songs.count { it.isJslw }} copies · the originals come back into your library" }) { JslwManage.deleteCopies(this) }
         items += Item.Action("Move originals to backup", {
             val n = Library.protectedOriginals.size
             if (n == 0) "Nothing to move" else "$n protected songs still have their original here · moves them to Music/${OriginalsBackup.FOLDER}"
