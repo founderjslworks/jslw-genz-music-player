@@ -128,6 +128,7 @@ object AudioPlus {
         kind = e?.optString("kind", "")?.takeIf { it.isNotEmpty() } ?: when {
             speaker -> KIND_SPEAKER
             hdmi || Regex("(?i)sound ?bar|home ?theat|\\bbar\\b|cinema").containsMatchIn(outputName) -> KIND_SOUNDBAR
+            Regex("(?i)\\b(car|magnite|nissan|comet|mg|carplay|android ?auto|my ?car|hyundai|maruti|suzuki|tata|mahindra|kia|toyota|honda|skoda|volkswagen)\\b").containsMatchIn(outputName) -> KIND_CAR
             else -> KIND_HEADPHONES
         }
         if (e == null) return
@@ -286,7 +287,7 @@ object AudioPlus {
         val fit = SoundFitStore.active()?.let { pf ->
             try { SoundFitEqualizer(rate).also { pf.apply(it) } } catch (_: Throwable) { null }
         }
-        return Graph(c, user, stage, fit)
+        return Graph(c, user, stage, fit, CarProfile.equalizer(rate))
     }
 
     fun autoBand(i: Int, n: Int, hz: Int, db: Double): EqBand {
@@ -295,9 +296,9 @@ object AudioPlus {
     }
 
     class Graph(val chain: AudioPlusChain, val userEq: ParametricEqualizer?, val stage: StageProcessor?,
-                val soundFit: SoundFitEqualizer? = null) {
-        // SoundFit first (it corrects the earphones + your ears), then your EQ, modes and the preset chain
-        fun process(b: JslwAudioBuffer) { soundFit?.process(b); userEq?.process(b); stage?.process(b); chain.process(b) }
+                val soundFit: SoundFitEqualizer? = null, val car: ParametricEqualizer? = null) {
+        // SoundFit first (it corrects the earphones + your ears), the car's cabin, then your EQ, modes and the preset chain
+        fun process(b: JslwAudioBuffer) { soundFit?.process(b); car?.process(b); userEq?.process(b); stage?.process(b); chain.process(b) }
     }
 }
 

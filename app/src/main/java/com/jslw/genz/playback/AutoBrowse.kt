@@ -97,23 +97,32 @@ object AutoBrowse {
 
     /** Children of a node. Call off the main thread (the database is read for playlists, favourites, history). */
     fun children(ctx: Context, parent: String): List<MediaItem> = when {
+        // Four tabs on the car screen (Android Auto shows up to four browsable root items as tabs)
         parent == ROOT -> listOf(
             folder(ctx, "flow", "Album Flow", "Your albums as a cover wall", R.drawable.ic_album_flow, childStyle = GRID),
+            folder(ctx, "foryou", "For you", null, R.drawable.ic_favorite),
+            folder(ctx, "albums", "Albums", "${Library.albums.size} albums", R.drawable.ic_album, childStyle = GRID),
+            folder(ctx, "library", "Library", null, R.drawable.ic_note),
+        )
+        parent == "foryou" -> listOf(
+            playable(ctx, "drive", "Drive mix", "Favourites and most played, shuffled", R.drawable.ic_shuffle),
             playable(ctx, SHUFFLE_ALL, "Shuffle all", "${Library.songs.size} songs", R.drawable.ic_shuffle),
             folder(ctx, "recent", "Recently played", null, R.drawable.ic_history),
             folder(ctx, "favs", "Favourites", null, R.drawable.ic_favorite),
-            folder(ctx, "playlists", "Playlists", null, R.drawable.ic_playlist),
-            folder(ctx, "albums", "Albums", "${Library.albums.size} albums", R.drawable.ic_album, childStyle = GRID),
-            folder(ctx, "artists", "Artists", "${Library.artists.size} artists", R.drawable.ic_artist),
-            folder(ctx, "genres", "Genres", null, R.drawable.ic_genre),
             folder(ctx, "most", "Most played", null, R.drawable.ic_star),
-            folder(ctx, "songs", "All songs", null, R.drawable.ic_note),
+        ) + Library.songs(LibraryDb.recentIds(12)).map { songItem("recent", it, "Jump back in") }
+        parent == "library" -> listOf(
+            folder(ctx, "playlists", "Playlists", null, R.drawable.ic_playlist),
+            folder(ctx, "artists", "Artists", "${Library.artists.size} artists", R.drawable.ic_artist, childStyle = GRID),
+            folder(ctx, "genres", "Genres", null, R.drawable.ic_genre),
+            folder(ctx, "songs", "All songs", "${Library.songs.size} songs", R.drawable.ic_note),
         )
         parent == RECENT_ROOT -> listOfNotNull(Library.songs(LibraryDb.recentIds(1)).firstOrNull()?.let { songItem("recent", it) })
         // Album Flow for the car: the cover wall starts at the album that is playing and flows on from there
         parent == "flow" -> {
             val all = Library.albums
             val at = all.indexOfFirst { a -> a.songs.any { it.albumId == nowAlbumId } }.coerceAtLeast(0)
+            listOf(playable(ctx, "drive", "Drive mix", "Shuffled favourites", R.drawable.ic_shuffle)) +
             (all.drop(at) + all.take(at)).take(MAX_ITEMS).map {
                 folder(ctx, "al:${it.id}", it.title, it.artist, null, artUri(it.artSong))
             }
@@ -139,6 +148,8 @@ object AutoBrowse {
         container == "recent" -> Library.songsFor(Source.Recent)
         container == "favs" -> Library.songsFor(Source.Favorites)
         container == "most" -> Library.songsFor(Source.MostPlayed)
+        container == "drive" -> (Library.songsFor(Source.Favorites) + Library.songsFor(Source.MostPlayed).take(60))
+            .distinctBy { it.id }.ifEmpty { Library.songs }.shuffled().take(MAX_ITEMS)
         container.startsWith("al:") -> container.substring(3).toLongOrNull()?.let { Library.album(it)?.songs } ?: emptyList()
         container.startsWith("ar:") -> Library.artist(container.substring(3))?.songs ?: emptyList()
         container.startsWith("ge:") -> Library.genres.firstOrNull { it.name == container.substring(3) }?.songs ?: emptyList()
@@ -152,6 +163,7 @@ object AutoBrowse {
         container == "recent" -> "Recently played"
         container == "favs" -> "Favourites"
         container == "most" -> "Most played"
+        container == "drive" -> "Drive mix"
         container.startsWith("al:") -> container.substring(3).toLongOrNull()?.let { Library.album(it)?.title } ?: "Album"
         container.startsWith("ar:") -> container.substring(3)
         container.startsWith("ge:") -> container.substring(3)

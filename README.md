@@ -22,6 +22,15 @@ with no internet permission at all.
 ![GEN-Z Music on Android](docs/screenshots/hero.jpg)
 
 
+## What's new in 1.9.23
+
+- **Tags go into the song** – covers and details found online are now written into the music file itself, on by default, for MP3, FLAC and Opus/Ogg (all other tags, lyrics and loudness are kept).
+- **A beautiful "Saved" card** – cover, title and an animated tick replace the plain toast.
+- **Glowing tools** – lyrics, sleep timer and Audio+/EQ glow in your theme colour while they're on.
+- **Live battery & link details** – real battery gauges for your Bluetooth device and phone (charging bolt, time to full); tap the strip for codec, sample rate, bit depth, bitrate, LDAC quality, charge current, temperature and voltage.
+- **JSLW car tuning** – cabin profiles for the **Nissan Magnite Turbo** and **MG Comet EV** in Audio+ → Car (recognised from the car's Bluetooth name).
+- **Android Auto** – four tabs (Album Flow · For you · Albums · Library), an Album Flow cover wall that starts at the album playing, and a new **Drive mix**.
+
 ## What's new in 1.9.22
 
 - **Clearer, fuller Auto sound**: Audio+ now matches its level to the original the way the ear hears it (ITU-R BS.1770 K-weighting) – added bass no longer turns voices and detail down, and it's never noticeably quieter; Auto EQ never dulls voices or treble; Auto room a touch drier; SoundFit cuts in the voice range limited to −4 dB (JSLW Audio Engine 0.4.2)

@@ -316,6 +316,11 @@ class NowPlayingActivity : BaseActivity(), Player.Listener {
 
     private var shownArtVersion = 0
 
+    override fun onResume() {
+        super.onResume()
+        syncGlows()   // Audio+ / equalizer may have been switched on the Sound screen
+    }
+
     override fun onPlayerChanged() {
         val svc = Player.service ?: return
         val s = svc.current
@@ -389,6 +394,7 @@ class NowPlayingActivity : BaseActivity(), Player.Listener {
             durationTv.text = "-" + formatTime(dur - pos)
             val sleep = svc.sleepRemainingMs()
             if (sleep > 0) { timerText.text = formatTime(sleep); timerText.visibility = View.VISIBLE } else timerText.visibility = View.GONE
+            glow(R.id.npTimerBtn, sleep > 0)
         }
         if (!svc.isPlaying && !userSeeking) frames.stop()
         val now = android.os.SystemClock.uptimeMillis()
@@ -550,6 +556,43 @@ class NowPlayingActivity : BaseActivity(), Player.Listener {
         vinyl = v
     }
 
+    /**
+     * A tool that is "on" (lyrics shown, sleep timer running, JSLW Audio+ / equalizer active) glows in the theme's
+     * accent: icon tinted, a soft halo behind it that breathes gently.
+     */
+    private fun glow(id: Int, on: Boolean) {
+        val b = findViewById<android.widget.ImageView>(id) ?: return
+        val was = b.getTag(R.id.npEqBtn) as? Boolean ?: false
+        if (b.getTag(R.id.npQueueBtn) == null) b.setTag(R.id.npQueueBtn, b.imageTintList ?: android.content.res.ColorStateList.valueOf(skin.npText))
+        if (was == on && b.getTag(R.id.npEqBtn) != null) return
+        b.setTag(R.id.npEqBtn, on)
+        val accent = skin.accent
+        if (on) {
+            b.imageTintList = android.content.res.ColorStateList.valueOf(accent)
+            val halo = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT
+                colors = intArrayOf((accent and 0x00FFFFFF) or 0x66000000, (accent and 0x00FFFFFF) or 0x22000000, accent and 0x00FFFFFF)
+                gradientRadius = 26 * resources.displayMetrics.density
+            }
+            b.background = halo
+            b.setTag(R.id.npTimerBtn, android.animation.ObjectAnimator.ofInt(halo, "alpha", 255, 150).apply {
+                duration = 1400; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE; start()
+            })
+            b.animate().scaleX(1.12f).scaleY(1.12f).setDuration(160).withEndAction { b.animate().scaleX(1f).scaleY(1f).setDuration(200).start() }.start()
+        } else {
+            (b.getTag(R.id.npTimerBtn) as? android.animation.Animator)?.cancel()
+            b.imageTintList = b.getTag(R.id.npQueueBtn) as? android.content.res.ColorStateList
+            b.background = android.util.TypedValue().let { tv -> theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true); getDrawable(tv.resourceId) }
+        }
+    }
+
+    private fun syncGlows() {
+        glow(R.id.npLyricsBtn, lyricsPanel.visibility == View.VISIBLE)
+        glow(R.id.npEqBtn, com.jslw.genz.audio.AudioPlus.active || Prefs.eqEnabled)
+        glow(R.id.npTimerBtn, timerText.visibility == View.VISIBLE)
+    }
+
     private fun showLyrics(show: Boolean) {
         if (show == (lyricsPanel.visibility == View.VISIBLE)) return
         if (show) {
@@ -559,7 +602,9 @@ class NowPlayingActivity : BaseActivity(), Player.Listener {
             lyricsPanel.animate().alpha(1f).setDuration(220).start()
             artSquare.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(220).withEndAction { artSquare.visibility = View.INVISIBLE }.start()
             lyricsAdapter.setCurrent(-1)
+            glow(R.id.npLyricsBtn, true)
         } else {
+            glow(R.id.npLyricsBtn, false)
             artSquare.visibility = View.VISIBLE
             artSquare.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).start()
             lyricsPanel.animate().alpha(0f).setDuration(180).withEndAction { lyricsPanel.visibility = View.GONE }.start()

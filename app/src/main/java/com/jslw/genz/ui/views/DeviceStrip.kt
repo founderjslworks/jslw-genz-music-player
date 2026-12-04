@@ -78,17 +78,20 @@ class DeviceStrip(context: Context, private var fg: Int, private var accent: Int
         title.setTextColor(fg)
     }
 
-    private fun stat(res: Int, text: String, warn: Boolean = false) {
+    private fun stat(res: Int, text: String, warn: Boolean = false, glyph: android.graphics.drawable.Drawable? = null) {
         val tv = TextView(context)
         tv.text = text
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
         val c = if (warn) 0xFFFF6B6B.toInt() else ColorUtils.setAlphaComponent(fg, 0xCC)
         tv.setTextColor(c)
-        AppCompatResources.getDrawable(context, res)?.mutate()?.let { dr ->
-            val w = DrawableCompat.wrap(dr); DrawableCompat.setTint(w, if (warn) c else accent)
-            val s = (13 * d).toInt(); w.setBounds(0, 0, s, s)
+        tv.maxLines = 1
+        (glyph ?: AppCompatResources.getDrawable(context, res)?.mutate()?.let { dr ->
+            DrawableCompat.wrap(dr).also { DrawableCompat.setTint(it, if (warn) c else accent) }
+        })?.let { w ->
+            val s = (if (glyph != null) 17 else 13) * d
+            w.setBounds(0, 0, s.toInt(), (if (glyph != null) 13 * d else s).toInt())
             tv.setCompoundDrawables(w, null, null, null)
-            tv.compoundDrawablePadding = (3 * d).toInt()
+            tv.compoundDrawablePadding = (4 * d).toInt()
         }
         tv.setPadding(0, (2 * d).toInt(), (12 * d).toInt(), 0)
         stats.addView(tv)
@@ -97,7 +100,7 @@ class DeviceStrip(context: Context, private var fg: Int, private var accent: Int
     fun refresh() {
         removeCallbacks(tick)
         DeviceStatus.read(context) { info -> show(info) }
-        postDelayed(tick, 30_000)
+        postDelayed(tick, 15_000)
     }
 
     private fun show(i: DeviceStatus.Info?) {
@@ -111,13 +114,20 @@ class DeviceStrip(context: Context, private var fg: Int, private var accent: Int
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, (2 * d).toInt(), (12 * d).toInt(), 0)
         })
+        val glyphTint = ColorUtils.setAlphaComponent(fg, 0xE6)
         when {
-            i.deviceBattery != null -> stat(R.drawable.ic_battery, "${i.deviceBattery}%", i.deviceBattery <= 15)
-            i.bluetooth && !i.needsPermission -> stat(R.drawable.ic_battery, "Not reported")
+            i.deviceBattery != null -> stat(0, "${i.deviceBattery}%", i.deviceBattery <= 15, BatteryGlyph(i.deviceBattery, false, glyphTint))
+            i.bluetooth && !i.needsPermission -> stat(0, "Not reported", glyph = BatteryGlyph(-1, false, glyphTint))
         }
         if (i.codec != null) stat(R.drawable.ic_bt_link, i.codec)
         else if (i.bluetooth && !i.needsPermission) stat(R.drawable.ic_bt_link, "Connected")
-        if (i.phoneBattery >= 0) stat(R.drawable.ic_phone_batt, "Phone ${i.phoneBattery}%" + if (i.charging) " ⚡" else "", i.phoneBattery <= 15 && !i.charging)
+        if (i.phoneBattery >= 0) {
+            val ph = DeviceStatus.phoneDetails(context)
+            val eta = ph.minutesToFull?.let { m -> " · full in " + if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min" } ?: ""
+            stat(R.drawable.ic_phone_batt, "Phone ${i.phoneBattery}%" + (if (i.charging) " charging" else "") + eta,
+                i.phoneBattery <= 15 && !i.charging, BatteryGlyph(i.phoneBattery, i.charging, glyphTint))
+        }
+        last = i
         if (i.needsPermission) {
             stat(R.drawable.ic_bt_link, "Tap to show battery")
             setOnClickListener {
@@ -125,11 +135,43 @@ class DeviceStrip(context: Context, private var fg: Int, private var accent: Int
                     if (Build.VERSION.SDK_INT >= 31) a.requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 7410)
                 }
             }
-        } else setOnClickListener(null)
+        } else setOnClickListener { last?.let { details(it) } }
         if (visibility != VISIBLE) {
             alpha = 0f; translationY = -8 * d; visibility = VISIBLE
             animate().alpha(1f).translationY(0f).setDuration(320).start()
         }
+    }
+
+    private var last: DeviceStatus.Info? = null
+
+    /** Tap the strip: every figure the phone reports about the link and both batteries. */
+    private fun details(i: DeviceStatus.Info) {
+        val ph = DeviceStatus.phoneDetails(context)
+        val rows = ArrayList<Pair<String, String>>()
+        fun row(k: String, v: String?) { if (!v.isNullOrBlank()) rows += k to v }
+        row("Device", i.name ?: if (i.soundbar) "Soundbar" else "Bluetooth")
+        row("Device battery", i.deviceBattery?.let { "$it %" } ?: "Not reported by this device")
+        i.link?.let { l ->
+            row("Codec", l.codec); row("Quality", l.quality); row("Sample rate", l.sampleRate); row("Bit depth", l.bits)
+            row("Channels", l.channels); row("Bitrate", l.bitrate)
+        } ?: row("Codec", i.codec ?: "Not reported")
+        row("Phone battery", "${ph.level} %" + if (ph.charging) " · charging" + (ph.source?.let { " ($it)" } ?: "") else "")
+        row("Full in", ph.minutesToFull?.let { m -> if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min" })
+        row(if (ph.charging) "Charge current" else "Drain", ph.currentMa?.let { "$it mA" })
+        row("Temperature", ph.tempC?.let { String.format(java.util.Locale.US, "%.1f °C", it) })
+        row("Voltage", ph.volts?.let { String.format(java.util.Locale.US, "%.2f V", it) })
+        row("Battery health", ph.health)
+        val box = LinearLayout(context).apply { orientation = VERTICAL; val p = (20 * d).toInt(); setPadding(p, p, p, p) }
+        box.addView(TextView(context).apply {
+            text = "Playing on ${i.name ?: "Bluetooth"}"; setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f); setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, 0, 0, (12 * d).toInt())
+        })
+        for ((k, v) in rows) box.addView(LinearLayout(context).apply {
+            orientation = HORIZONTAL; setPadding(0, (7 * d).toInt(), 0, (7 * d).toInt())
+            addView(TextView(context).apply { text = k; alpha = 0.65f; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            addView(TextView(context).apply { text = v; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); setTypeface(typeface, Typeface.BOLD); gravity = Gravity.END })
+        })
+        com.google.android.material.bottomsheet.BottomSheetDialog(context).apply { setContentView(android.widget.ScrollView(context).apply { addView(box) }); show() }
     }
 
     private val receiver = object : BroadcastReceiver() {
@@ -144,6 +186,7 @@ class DeviceStrip(context: Context, private var fg: Int, private var accent: Int
                 addAction("android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED")
                 addAction(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY)
                 addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED)
+                addAction("android.bluetooth.a2dp.profile.action.CODEC_CONFIG_CHANGED")
             }
             try {
                 if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, f, Context.RECEIVER_EXPORTED)

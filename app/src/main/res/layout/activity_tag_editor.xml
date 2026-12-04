@@ -114,7 +114,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:tag="skin_text"
-                android:text="Also write tags into the audio file (MP3 / ID3)" />
+                android:text="Also write tags and cover into the music file (MP3, FLAC, Opus/Ogg)" />
 
             <TextView
                 android:id="@+id/tagNote"

@@ -84,9 +84,12 @@ class TagEditorActivity : BaseActivity() {
         if (s.track > 0) fTrack.setText((s.track % 1000).toString())
         ArtLoader.load(art, s, dpi(220), large = true)
         (fTitle.parent as? android.view.ViewGroup)?.let { com.jslw.genz.util.Stagger.enter(it, step = 30) }
-        val mp3 = s.ext == "mp3"
-        writeFile.isEnabled = mp3
-        if (!mp3) writeFile.text = "Writing into the file is available for MP3 (edits are still saved in GEN-Z)"
+        val writable = s.ext in com.jslw.genz.audio.TagWrite.FORMATS
+        writeFile.isEnabled = writable
+        // on by default (remembers your last choice): found covers and details go into the song itself
+        writeFile.isChecked = writable && com.jslw.genz.data.Prefs.tagWriteFile
+        writeFile.setOnCheckedChangeListener { _, v -> if (writeFile.isEnabled) com.jslw.genz.data.Prefs.tagWriteFile = v }
+        if (!writable) writeFile.text = "Writing into the file works for MP3, FLAC and Opus/Ogg (edits are still saved in GEN-Z)"
         findViewById<android.view.View>(R.id.tagPickArt).setOnClickListener { pickImage.launch(arrayOf("image/*")) }
         findViewById<android.view.View>(R.id.tagFindOnline).setOnClickListener { findOnline(null) }
         if (intent.getBooleanExtra("online", false) && savedInstanceState == null) findOnline(null)
@@ -202,7 +205,7 @@ class TagEditorActivity : BaseActivity() {
                 newCover = out.toByteArray(); clearCover = false
                 art.setImageBitmap(bmp); art.scaleType = ImageView.ScaleType.CENTER_CROP
                 if (quick) { save(); return@runOnUiThread }
-                toast("Cover and details filled in – tap ✓ to save" + if (writeFile.isEnabled) " (tick \"write into file\" to keep them in the song)" else "")
+                toast("Cover and details filled in – tap ✓ to save" + if (writeFile.isEnabled && writeFile.isChecked) " (they'll be written into the song)" else "")
             }
         }.start()
     }
@@ -258,16 +261,18 @@ class TagEditorActivity : BaseActivity() {
         val cover = newCover
         Thread {
             val result: Any = try {
-                TagIO.writeMp3(
-                    this, song.uri,
-                    fTitle.text.toString().trim(), fArtist.text.toString().trim(), fAlbum.text.toString().trim(),
-                    fAlbumArtist.text.toString().trim(), fGenre.text.toString().trim(), fYear.text.toString().trim(),
-                    fTrack.text.toString().trim(), cover,
+                com.jslw.genz.audio.TagWrite.write(
+                    this, song.uri, song.ext,
+                    com.jslw.genz.audio.TagWrite.Fields(
+                        fTitle.text.toString().trim(), fArtist.text.toString().trim(), fAlbum.text.toString().trim(),
+                        fAlbumArtist.text.toString().trim(), fGenre.text.toString().trim(), fYear.text.toString().trim(),
+                        fTrack.text.toString().trim()),
+                    cover,
                 )
             } catch (e: Exception) { e }
             runOnUiThread {
                 when {
-                    result == true -> { toast("Tags written to the file"); finishSave(true) }
+                    result == true -> { wroteFile = true; finishSave(true) }
                     Build.VERSION.SDK_INT == 29 && result is RecoverableSecurityException ->
                         writeConsent.launch(IntentSenderRequest.Builder(result.userAction.actionIntent.intentSender).build())
                     else -> { toast("Couldn't write the file – edits saved in GEN-Z only"); finishSave(true) }
@@ -276,8 +281,11 @@ class TagEditorActivity : BaseActivity() {
         }.start()
     }
 
+    private var wroteFile = false
+
     private fun finishSave(ok: Boolean) {
-        if (ok) toast("Saved")
+        if (ok) com.jslw.genz.ui.views.Notice.post("Saved · ${song.title}",
+            if (wroteFile) "Cover and details written into the song – every app sees them" else "Saved in GEN-Z", song)
         Player.service?.refreshCurrent()
         Player.dispatch()
         Library.load(this)

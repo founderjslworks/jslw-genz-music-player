@@ -202,6 +202,14 @@ object Prefs {
     var hqDynamics: Boolean
         get() = b("hq_dynamics", true)
         set(v) = put { putBoolean("hq_dynamics", v) }
+    /** JSLW car tuning: the car model per Bluetooth head unit ("" = recognise from its name). */
+    fun carModel(device: String): String = s("car_model_$device", "")
+    fun setCarModel(device: String, m: String) = put { putString("car_model_$device", m) }
+
+    /** Tag editor: write found covers and details into the music file itself (MP3, FLAC, Opus/Ogg). */
+    var tagWriteFile: Boolean
+        get() = b("tag_write_file", true)
+        set(v) = put { putBoolean("tag_write_file", v) }
     /** SoundFit hearing-test profiles per output device (JSON). */
     var sfProfiles: String
         get() = s("sf_profiles", "{}")

@@ -44,6 +44,7 @@ abstract class BaseActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (appliedSkin != SkinManager.current.id + "#" + SkinManager.generation) recreate()
+        else com.jslw.genz.ui.views.Notice.showPending(this)
     }
 
     /**

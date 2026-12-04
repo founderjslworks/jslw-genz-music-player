@@ -126,6 +126,30 @@ object AudioPlusCard {
             kinds.addView(c)
         }
         body.addView(kinds)
+        // ---- JSLW car tuning: the cabin correction for your car
+        val cars = ChipGroup(a).apply { isSingleSelection = true; isSelectionRequired = true }
+        val carNote = note("")
+        fun carText() { carNote.text = when (com.jslw.genz.audio.CarProfile.model()) {
+            com.jslw.genz.audio.CarProfile.MAGNITE -> "Nissan Magnite Turbo: eases the 3-cylinder engine and road drone (100–250 Hz) and lifts voices at 3 kHz, so songs stay clear at highway speed."
+            com.jslw.genz.audio.CarProfile.COMET -> "MG Comet EV: a tiny, quiet cabin swells the bass, so 60–160 Hz is tamed and a little air is added – tight, open sound."
+            else -> "Pick your car for a cabin-tuned sound. These are starting curves (±2 dB), not a measurement of your car – keep the car's own EQ flat."
+        } }
+        for ((m, name) in com.jslw.genz.audio.CarProfile.MODELS) {
+            val c = Chip(a)
+            c.text = name; c.isCheckable = true; c.id = View.generateViewId()
+            SkinPainter.styleChip(c); Touch.spring(c)
+            c.isChecked = com.jslw.genz.audio.CarProfile.model() == m
+            c.setOnClickListener { Touch.confirm(c); com.jslw.genz.audio.CarProfile.set(m); carText() }
+            cars.addView(c)
+        }
+        carText()
+        fun carVis() { val v = if (AudioPlus.kind == AudioPlus.KIND_CAR && !AudioPlus.speaker) View.VISIBLE else View.GONE; cars.visibility = v; carNote.visibility = v }
+        carVis()
+        for (i in 0 until kinds.childCount) kinds.getChildAt(i).setOnClickListener { v ->
+            val k = listOf(AudioPlus.KIND_HEADPHONES, AudioPlus.KIND_SPEAKER, AudioPlus.KIND_SOUNDBAR, AudioPlus.KIND_CAR)[i]
+            Touch.confirm(v); AudioPlus.setKind(k); outIcon(); carVis()
+        }
+        body.addView(cars); body.addView(carNote)
         body.addView(note("Tell Audio+ what this is – speakers, soundbars and cars get gentler bass so songs never boom or pump; a soundbar also gets a wider stage and clearer voices. Everything you choose is remembered for this device."))
         if (AudioPlus.bluetooth) body.addView(note("Tip: keep your earphones' own EQ on Default / Balanced, so two equalizers don't fight."))
         AudioPlus.phoneEffects()?.let { body.addView(note("This phone also has $it. If the sound feels too strong or thin, switch $it off while using Audio+.")) }
