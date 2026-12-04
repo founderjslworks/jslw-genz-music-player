@@ -24,6 +24,10 @@ object Library {
     @Volatile var folders: List<Folder> = emptyList(); private set
     @Volatile var loaded = false; private set
 
+    /** What the last scan found and why some files aren't shown (Settings → Library check). */
+    class Report(val found: Int, val short: Int, val hidden: Int, val shown: Int)
+    @Volatile var report: Report? = null; private set
+
     private var byId: Map<Long, Song> = emptyMap()
     private var albumById: Map<Long, Album> = emptyMap()
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
@@ -105,7 +109,9 @@ object Library {
         val overrides = LibraryDb.tagOverrides()
         val minMs = Prefs.minDurationSec * 1000L
         val visible = HiddenFolders.filter()
-        val all = (base + extra).filter { (it.duration == 0L || it.duration >= minMs) && visible(it) }
+        val found = base + extra
+        val all = found.filter { (it.duration == 0L || it.duration >= minMs) && visible(it) }
+        report = Report(found.size, found.count { it.duration in 1 until minMs }, found.count { !visible(it) }, all.size)
         val overriddenAlbum = HashSet<Long>()
         for (s in all) overrides[s.id]?.let { o ->
             o.title?.let { s.title = it }

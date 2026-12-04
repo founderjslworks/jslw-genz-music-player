@@ -22,6 +22,14 @@ with no internet permission at all.
 ![GEN-Z Music on Android](docs/screenshots/hero.jpg)
 
 
+## What's new in 1.9.24
+
+- **All your songs** – songs that Android doesn't flag as "music" (saved by downloaders in Download, Documents or app folders) now show up; only ringtones, alarms, notification sounds and voice recordings are left out.
+- **Library check** (Settings → Library) – how many audio files were found, and how many are hidden as short clips or in hidden folders.
+- **Phone battery always visible** – the "Playing on" figures wrap onto a second line instead of being cut off.
+- **Landscape** – the home menu, albums, artists and song lists show two columns.
+- **JSLW Audio Engine tuning** – clearer vocals (gentle presence lift, more on voice-led songs), tighter bass (less boom at 180–350 Hz, softer bass lift), +1.5 dB louder with the true-peak limiter keeping it clean, and a wider, more open stage on headphones and in the car.
+
 ## What's new in 1.9.23
 
 - **Tags go into the song** – covers and details found online are now written into the music file itself, on by default, for MP3, FLAC and Opus/Ogg (all other tags, lyrics and loudness are kept).

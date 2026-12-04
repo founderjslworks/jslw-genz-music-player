@@ -28,7 +28,8 @@ class DeviceStrip(context: Context, private var fg: Int, private var accent: Int
     private val d = resources.displayMetrics.density
     private val icon = ImageView(context)
     private val title = TextView(context)
-    private val stats = LinearLayout(context)
+    // the figures wrap onto a second line instead of being cut off (e.g. "Pho…")
+    private val stats = com.google.android.material.chip.ChipGroup(context).apply { chipSpacingHorizontal = 0; chipSpacingVertical = 0 }
     private var registered = false
     private val tick = Runnable { refresh() }
 
@@ -46,7 +47,6 @@ class DeviceStrip(context: Context, private var fg: Int, private var accent: Int
         title.setTypeface(title.typeface, Typeface.BOLD)
         title.maxLines = 1; title.ellipsize = android.text.TextUtils.TruncateAt.END
         col.addView(title)
-        stats.orientation = HORIZONTAL; stats.gravity = Gravity.CENTER_VERTICAL
         col.addView(stats)
         addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         paint()

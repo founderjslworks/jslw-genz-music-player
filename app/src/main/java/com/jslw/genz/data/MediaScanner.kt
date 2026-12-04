@@ -38,7 +38,11 @@ object MediaScanner {
         try {
             ctx.contentResolver.query(
                 uri, proj.toTypedArray(),
-                "${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.DISPLAY_NAME} LIKE '%.opus' OR ${MediaStore.Audio.Media.DISPLAY_NAME} LIKE '%.ogg'",
+                // every audio file except ringtones, notification and alarm sounds: songs from downloaders often aren't
+                // flagged as "music" by Android (saved in Download, Documents or an app's folder) and were being missed
+                "(${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.DISPLAY_NAME} LIKE '%.opus' OR ${MediaStore.Audio.Media.DISPLAY_NAME} LIKE '%.ogg' OR " +
+                    "(${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND ${MediaStore.Audio.Media.IS_NOTIFICATION} = 0 AND ${MediaStore.Audio.Media.IS_ALARM} = 0" +
+                    (if (Build.VERSION.SDK_INT >= 31) " AND ${MediaStore.Audio.Media.IS_RECORDING} = 0" else "") + "))",
                 null, null
             )?.use { c ->
                 val iId = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)

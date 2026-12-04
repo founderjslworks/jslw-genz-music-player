@@ -54,6 +54,16 @@ abstract class BaseListFragment : Fragment(), Refreshable {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) { build() }
 
+    /** Landscape: two columns, so the wide screen is used; [fullWidth] items (headers, sections, footer) span both. */
+    protected fun landscapeColumns(fullWidth: (Int) -> Boolean) {
+        if (resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) return
+        list.layoutManager = androidx.recyclerview.widget.GridLayoutManager(requireContext(), 2).apply {
+            spanSizeLookup = object : androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(p: Int) = if (fullWidth(p)) 2 else 1
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         main?.setScreenTitle(screenTitle)
@@ -80,7 +90,10 @@ class HomeFragment : BaseListFragment() {
     private var bouncedView: View? = null
 
     override fun build() {
-        if (list.adapter == null) { adapter.bouncy = true; list.adapter = ConcatAdapter(adapter, footer) }
+        if (list.adapter == null) {
+            adapter.bouncy = true; list.adapter = ConcatAdapter(adapter, footer)
+            landscapeColumns { p -> adapter.rows.getOrNull(p)?.section != false }
+        }
         val skin = SkinManager.current
         val rows = ArrayList<Row>()
         val loaded = Library.loaded
@@ -165,6 +178,7 @@ class BrowseFragment : BaseListFragment() {
 
     override fun build() {
         list.adapter = adapter
+        landscapeColumns { p -> adapter.rows.getOrNull(p)?.section != false }
         val rows = ArrayList<Row>()
         when (kind) {
             "artists" -> Library.artists.forEach { a ->
@@ -306,6 +320,7 @@ class SongsFragment : BaseListFragment() {
         val onInfo: ((View) -> Unit)? = if (source is Source.AllSongs) ({ v: View -> sortMenu(v) }) else null
         header = HeaderAdapter("", { playAll() }, { play(0, true) }, onInfo)
         list.adapter = ConcatAdapter(header, rowsAdapter)
+        landscapeColumns { p -> val h = header?.itemCount ?: 0; p < h || rowsAdapter.rows.getOrNull(p - h)?.section != false }
         attachGestures()
         super.onViewCreated(view, savedInstanceState)
     }

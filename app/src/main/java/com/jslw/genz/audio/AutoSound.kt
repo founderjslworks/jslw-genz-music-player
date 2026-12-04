@@ -121,6 +121,10 @@ object AutoSound {
             if (soundFitOn && bandFreqs[i] < 250) v = v.coerceAtMost(0.5)
             // clarity first: Auto never dulls voices and detail (presence and air are only lifted, or cut ≤ 1 dB)
             if (bandFreqs[i] >= 2000) v = v.coerceAtLeast(-1.0)
+            // tighter bass: the boomy 180–350 Hz region is never lifted
+            if (bandFreqs[i] in 180..350) v = v.coerceAtMost(0.0)
+            // clearer vocals: a gentle presence lift where voices sit (more when the song is voice-led)
+            if (bandFreqs[i] in 1800..4500) v += if (voice > 0.85) 1.2 else 0.6
             v.toFloat()
         }
         if (eq.isNotEmpty()) {

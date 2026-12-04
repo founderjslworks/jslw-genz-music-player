@@ -374,6 +374,13 @@ class SettingsActivity : BaseActivity() {
         }
 
         items += Item.Section("Library")
+        items += Item.Action("Library check", {
+            Library.report?.let { r -> "${r.shown} songs shown of ${r.found} audio files" +
+                (if (r.short > 0) " · ${r.short} shorter than ${Prefs.minDurationSec} s" else "") +
+                (if (r.hidden > 0) " · ${r.hidden} in hidden folders" else "") } ?: "Scanning…"
+        }) {
+            toast("Scanning your music again…"); Library.load(this)
+        }
         items += Item.Action("Hide short clips", { if (Prefs.minDurationSec == 0) "Show everything" else "Shorter than ${Prefs.minDurationSec} s" }) {
             choose("Hide audio shorter than", listOf(0, 10, 20, 30, 60), { if (it == 0) "Show everything" else "$it seconds" }, Prefs.minDurationSec) {
                 Prefs.minDurationSec = it; Library.load(this)

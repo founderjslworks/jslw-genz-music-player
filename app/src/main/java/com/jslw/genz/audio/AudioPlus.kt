@@ -237,7 +237,9 @@ object AudioPlus {
             low = low.coerceAtMost(3.0); bass *= 0.6
         }
         if (auto && tag?.tone == "bass-heavy") bass *= 0.3
-        val widthScale = if (speaker) 0.5 else if (extSpeaker) 0.8 else if (bar) 1.3 else 1.0
+        bass *= 0.85   // tighter: the bass is lifted a little less, so it punches instead of booming
+        // a little wider and more open on headphones and in the car (mono-safe: the stage processor keeps the centre)
+        val widthScale = if (speaker) 0.5 else if (extSpeaker) 0.8 else if (bar) 1.3 else 1.15
         val p = SoundPreset(
             m.id, m.name, m.description,
             lowShelfDb = low, highShelfDb = high, bassBoost = bass,
@@ -456,7 +458,7 @@ class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean 
                 if (limiterGrDb(c) < -1.5) {
                     makeup = (makeup * 0.98f).coerceAtLeast(1f)          // yield to the limiter: no pumping
                 } else if (pOut > 1e-9) {
-                    val want = (makeup * sqrt(pIn / pOut)).toFloat().coerceIn(0.89f, MAX_MAKEUP)   // never noticeably quieter
+                    val want = (makeup * sqrt(pIn / pOut) * LOUDNESS_LIFT).toFloat().coerceIn(0.89f, MAX_MAKEUP)   // a touch louder than the original; the true-peak limiter keeps it clean
                     makeup += (want - makeup) * 0.03f
                 }
             }
@@ -559,6 +561,8 @@ class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean 
 
     companion object {
         private const val ANALYZE_SECONDS = 15.0
-        private const val MAX_MAKEUP = 1.58f   // +4 dB
+        private const val MAX_MAKEUP = 1.78f   // +5 dB
+        /** Audio+ plays +1.5 dB above the original's loudness (K-weighted); it yields whenever the limiter works hard. */
+        private const val LOUDNESS_LIFT = 1.189
     }
 }
