@@ -16,8 +16,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
-import com.jslworks.jslw.android.JslwMedia
-import com.jslworks.jslw.android.JslwProtector
+import com.jslw.media.format.android.JslwAndroid
+import com.jslw.media.format.android.JslwProtector
 import com.jslw.genz.audio.TagIO
 import com.jslw.genz.data.Library
 import com.jslw.genz.model.Song
@@ -38,10 +38,10 @@ object JslwProtect {
     fun confirm(a: Activity, all: List<Song>) {
         val songs = all.filter { !it.isJslw && it.id != 0L }
         if (songs.isEmpty()) { a.toast("Already protected"); return }
-        if (!JslwMedia.canPlay) { a.toast("Protecting songs needs Android 6 or newer"); return }
+        if (!JslwAndroid.canPlay) { a.toast("Protecting songs needs Android 6 or newer"); return }
         val d = a.resources.displayMetrics.density
         val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; val p = (22 * d).toInt(); setPadding(p, (8 * d).toInt(), p, 0) }
-        val own = JslwMedia.ownLibraryOnly(a)
+        val own = JslwAndroid.ownLibraryOnly(a)
         box.addView(TextView(a).apply {
             textSize = 14f
             text = buildString {
@@ -78,11 +78,11 @@ object JslwProtect {
         val ctx = a.applicationContext
         Thread {
             val done = ArrayList<Song>(); val failed = ArrayList<String>()
-            val keys = try { JslwMedia.writerKeys(ctx) } catch (e: Exception) { null }
+            val key = try { JslwAndroid.writerHandle(ctx) } catch (e: Exception) { null }
             for ((i, s) in songs.withIndex()) {
                 main.post { label.text = "${i + 1} of ${songs.size} · ${s.title}"; bar.progress = i }
-                if (keys == null) { failed += s.title; continue }
-                try { protect(ctx, s, keys); done += s } catch (e: Exception) { failed += s.title }
+                if (key == null) { failed += s.title; continue }
+                try { protect(ctx, s, key); done += s } catch (e: Exception) { failed += s.title }
             }
             main.post {
                 try { dlg.dismiss() } catch (_: Exception) {}
@@ -96,17 +96,16 @@ object JslwProtect {
 
     /** Seals one song with the JSLW Media Format library (it checks the new file against the original itself). */
     @android.annotation.SuppressLint("NewApi")
-    private fun protect(ctx: Context, s: Song, keys: com.jslworks.grab.jslw.KeyProvider) {
-        val meta = mapOf<String, Any?>(
-            "container" to s.ext, "originalName" to s.path.substringAfterLast('/'), "bytes" to s.size,
-            "createdBy" to "GEN-Z Music " + com.jslw.genz.BuildConfig.VERSION_NAME,
-            "owner" to "Proprietary software of JSL WORKS PVT LTD · Made in India with ❤ · Partho Ghosh",
-            "title" to s.title, "artist" to s.artist, "album" to s.album, "albumArtist" to s.albumArtist,
-            "genre" to s.genre.ifBlank { null }, "year" to s.year.takeIf { it > 0 }, "trackNumber" to s.track.takeIf { it > 0 },
-            "duration" to s.duration / 1000.0, "protectedAt" to System.currentTimeMillis(),
-        )
+    private fun protect(ctx: Context, s: Song, key: com.jslw.media.format.LibraryKeyHandle) {
+        val meta = linkedMapOf(
+            "mime" to s.mime.ifBlank { "audio/" + s.ext }, "name" to s.path.substringAfterLast('/'),
+            "title" to s.title, "artist" to s.artist, "album" to s.album, "albumArtist" to s.albumArtist, "genre" to s.genre,
+            "year" to (if (s.year > 0) s.year.toString() else ""), "track" to (if (s.track > 0) s.track.toString() else ""),
+            "durationMs" to s.duration.toString(), "createdMs" to System.currentTimeMillis().toString(),
+            "app" to "com.jslw.genz", "source" to "GEN-Z Music " + com.jslw.genz.BuildConfig.VERSION_NAME,
+        ).filterValues { it.isNotBlank() }
         val cover: ByteArray? = try { TagIO.embeddedPicture(ctx, s.uri, s.ext) } catch (_: Exception) { null }
-        JslwProtector.protect(ctx, s.uri, s.title.ifBlank { s.path.substringAfterLast('/').substringBeforeLast('.') }, FOLDER, meta, cover, keys)
+        JslwProtector.protect(ctx, s.uri, s.title.ifBlank { s.path.substringAfterLast('/').substringBeforeLast('.') }, FOLDER, meta, cover, key)
     }
 
     // ------------------------------------------------------------------ removing the originals (opt-in)

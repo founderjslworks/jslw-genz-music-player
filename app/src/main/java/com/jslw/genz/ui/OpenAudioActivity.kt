@@ -36,11 +36,11 @@ class OpenAudioActivity : Activity() {
         } catch (_: Exception) {}
         var ext = name.substringAfterLast('.', "").lowercase()
         // a .jslw file – recognised by its extension, its type or the JSLW library
-        val jslw = ext == "jslw" || contentResolver.getType(uri) == com.jslworks.jslw.android.JslwMedia.MIME ||
-            (ext !in Song.SCAN_EXT && com.jslworks.jslw.android.JslwMedia.sniff(this, uri))
+        val jslw = ext == "jslw" || contentResolver.getType(uri) == com.jslw.media.format.android.JslwAndroid.MIME ||
+            (ext !in Song.SCAN_EXT && com.jslw.media.format.android.JslwAndroid.sniff(this, uri))
         if (jslw) {
             ext = "jslw"; if (!name.endsWith(".jslw", true)) name = name.substringBeforeLast('.') + ".jslw"
-            if (!com.jslworks.jslw.android.JslwMedia.canPlay) android.widget.Toast.makeText(this, "Playing .jslw files needs Android 6 or newer", android.widget.Toast.LENGTH_LONG).show()
+            if (!com.jslw.media.format.android.JslwAndroid.canPlay) android.widget.Toast.makeText(this, "Playing .jslw files needs Android 6 or newer", android.widget.Toast.LENGTH_LONG).show()
         }
         if (ext.isEmpty()) ext = when (contentResolver.getType(uri)) {
             "audio/flac" -> "flac"; "audio/x-wav", "audio/wav" -> "wav"; "audio/aiff", "audio/x-aiff" -> "aiff"
@@ -48,13 +48,13 @@ class OpenAudioActivity : Activity() {
         }
         var title = name.substringBeforeLast('.'); var artist = Song.UNKNOWN; var album = ""
         if (jslw) try {
-            com.jslworks.jslw.android.JslwMedia.open(this, uri).use { rd ->
-                com.jslworks.jslw.android.JslwMedia.meta(rd)?.let { m -> m.title?.let { title = it }; m.artist?.let { artist = it }; m.album?.let { album = it } }
+            com.jslw.media.format.android.JslwAndroid.open(this, uri).use { rd ->
+                com.jslw.media.format.android.JslwAndroid.meta(rd)?.let { m -> m.title?.let { title = it }; m.artist?.let { artist = it }; m.album?.let { album = it } }
             }
         } catch (e: Exception) { artist = "Locked · JSLW" }
         val dur = try {
             val r = android.media.MediaMetadataRetriever()
-            if (jslw) com.jslworks.jslw.android.JslwMedia.setSource(r, this, uri) else r.setDataSource(this, uri)
+            if (jslw) com.jslw.media.format.android.JslwAndroid.setSource(r, this, uri) else r.setDataSource(this, uri)
             val d = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
             r.release(); d
         } catch (e: Exception) { 0L }

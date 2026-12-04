@@ -281,7 +281,7 @@ object MediaScanner {
                 path = x.dir + "/" + x.name,
                 folder = x.dir,
                 dateAdded = x.modified,
-                mime = if (ext == "jslw") com.jslworks.jslw.android.JslwMedia.MIME else "audio/$ext",
+                mime = if (ext == "jslw") com.jslw.media.format.android.JslwAndroid.MIME else "audio/$ext",
                 size = x.size,
                 uri = x.uri,
             )
@@ -307,8 +307,8 @@ object MediaScanner {
 
     /** .jslw details come from the JSLW library; while no key is available the song shows as locked. */
     private fun jslwTags(ctx: Context, uri: Uri): Map<String, String> = try {
-        com.jslworks.jslw.android.JslwMedia.open(ctx, uri).use { r ->
-            val m = com.jslworks.jslw.android.JslwMedia.meta(r)
+        com.jslw.media.format.android.JslwAndroid.open(ctx, uri).use { r ->
+            val m = com.jslw.media.format.android.JslwAndroid.meta(r)
             HashMap<String, String>().apply {
                 m?.title?.let { put("title", it) }; m?.artist?.let { put("artist", it) }; m?.album?.let { put("album", it) }
                 m?.albumArtist?.let { put("albumArtist", it) }; m?.genre?.let { put("genre", it) }
@@ -319,7 +319,7 @@ object MediaScanner {
 
     private fun jslwDuration(ctx: Context, uri: Uri): Long = try {
         val r = android.media.MediaMetadataRetriever()
-        com.jslworks.jslw.android.JslwMedia.setSource(r, ctx, uri)
+        com.jslw.media.format.android.JslwAndroid.setSource(r, ctx, uri)
         val d = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
         r.release(); d
     } catch (_: Exception) { 0L }

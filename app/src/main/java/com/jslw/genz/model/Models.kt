@@ -31,7 +31,7 @@ data class Song(
     val needsPcmEngine: Boolean get() = ext in PCM_ENGINE_EXT
 
     /** A JSLW secure song (.jslw): opened only through the JSLW Media Format library. */
-    val isJslw: Boolean get() = ext == com.jslworks.jslw.android.JslwMedia.EXT
+    val isJslw: Boolean get() = ext == com.jslw.media.format.android.JslwAndroid.EXT
 
     companion object {
         val PCM_ENGINE_EXT = setOf("aif", "aiff", "aifc", "dsf", "dff")

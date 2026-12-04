@@ -374,7 +374,7 @@ class SettingsActivity : BaseActivity() {
         }
 
         items += Item.Section("Library")
-        items += Item.Action("JSLW secure files (.jslw)", { com.jslworks.jslw.android.JslwMedia.status(this) }) {
+        items += Item.Action("JSLW secure files (.jslw)", { com.jslw.media.format.android.JslwAndroid.status(this) }) {
             toast("Songs saved by AIr grab play here. Add AIr grab's download folder with \"Add music folder\".")
         }
         items += Item.Action("Library check", {
