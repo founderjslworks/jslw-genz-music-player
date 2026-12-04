@@ -176,7 +176,8 @@ object ArtLoader {
 
     private fun decodeLocal(ctx: Context, song: Song, size: Int): Bitmap? {
         // .jslw: the cover comes from the JSLW library in memory and is never cached to disk
-        if (song.isJslw) return com.jslw.media.format.android.JslwAndroid.cover(ctx, song.uri)?.let { decodeBytes(it, size) }
+        if (song.isJslw) return (com.jslw.media.format.android.JslwAndroid.cover(ctx, song.uri)
+            ?: TagIO.embeddedPicture(ctx, song.uri, song.tagExt))?.let { decodeBytes(it, size) }
         if (song.id > 0) {
             if (Build.VERSION.SDK_INT >= 29) {
                 try { return ctx.contentResolver.loadThumbnail(song.uri, Size(size, size), null) } catch (_: Exception) {}
@@ -196,7 +197,7 @@ object ArtLoader {
                 if (pic != null) return decodeBytes(pic, size)
             } catch (_: Exception) {}
         }
-        return TagIO.embeddedPicture(ctx, song.uri, song.ext)?.let { decodeBytes(it, size) }
+        return TagIO.embeddedPicture(ctx, song.uri, song.tagExt)?.let { decodeBytes(it, size) }
     }
 
     fun decodeBytes(b: ByteArray, size: Int): Bitmap? {

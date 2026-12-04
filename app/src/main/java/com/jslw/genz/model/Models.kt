@@ -33,6 +33,9 @@ data class Song(
     /** A JSLW secure song (.jslw): opened only through the JSLW Media Format library. */
     val isJslw: Boolean get() = ext == com.jslw.media.format.android.JslwAndroid.EXT
 
+    /** The format whose tags to read: for a JSLW secure song, the song inside it (mp3, opus, m4a …). */
+    val tagExt: String get() = if (isJslw) com.jslw.genz.audio.JslwInner.ext(this) else ext
+
     companion object {
         val PCM_ENGINE_EXT = setOf("aif", "aiff", "aifc", "dsf", "dff")
         val SCAN_EXT = setOf("aif", "aiff", "aifc", "dsf", "dff", "flac", "wav", "ape", "wma", "m4a", "mp3", "ogg", "opus", "mid", "midi", "jslw")

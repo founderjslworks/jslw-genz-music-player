@@ -28,7 +28,7 @@ object YouTubeMeta {
         idInUrl.find(s.path)?.let { return it.groupValues[1] }
         // Opus / Ogg from downloaders: the link is in the comments (PURL / COMMENT / DESCRIPTION), which a large
         // embedded cover can push beyond the bytes scanned below
-        if (s.ext in com.jslw.genz.audio.TagIO.OGG_EXT) try {
+        if (s.tagExt in com.jslw.genz.audio.TagIO.OGG_EXT) try {
             com.jslw.genz.audio.AudioFile.open(ctx, s.uri)?.use { f -> com.jslw.genz.audio.TagIO.readOggTags(f) }?.comments?.let { c ->
                 for (k in listOf("PURL", "URL", "COMMENT", "DESCRIPTION", "SYNOPSIS", "WWW")) c[k]?.let { v -> idInUrl.find(v)?.let { return it.groupValues[1] } }
             }
@@ -37,20 +37,27 @@ object YouTubeMeta {
             val id = m.groupValues[1]
             if (id.any { it.isDigit() || it == '_' || it == '-' } || id.any { it.isUpperCase() } && id.any { it.isLowerCase() }) return id
         }
-        return try {
-            ctx.contentResolver.openFileDescriptor(s.uri, "r")?.use { pfd ->
-                FileInputStream(pfd.fileDescriptor).channel.use { ch ->
-                    val size = ch.size()
-                    fun scan(pos: Long, len: Int): String? {
-                        val buf = java.nio.ByteBuffer.allocate(len)
-                        ch.position(pos); while (buf.hasRemaining() && ch.read(buf) > 0) {}
-                        // drop the zero bytes of UTF-16 tags so the link reads as plain text
-                        val txt = String(buf.array(), 0, buf.position(), Charsets.ISO_8859_1).replace("\u0000", "")
-                        return idInUrl.find(txt)?.groupValues?.get(1)
-                    }
-                    scan(0, minOf(size, 512L * 1024).toInt())
-                        ?: if (size > 512L * 1024) scan(maxOf(512L * 1024, size - 256L * 1024), minOf(size - 512L * 1024, 256L * 1024).toInt()) else null
+        // JSLW secure song: the original file name kept inside it often carries the video id
+        if (s.isJslw) try {
+            com.jslw.media.format.android.JslwAndroid.open(ctx, s.uri).use { r ->
+                for (k in listOf("source", "name", "comment", "description")) r.meta[k]?.let { v ->
+                    idInUrl.find(v)?.let { return it.groupValues[1] }
+                    if (k == "name") idInName.findAll(v).lastOrNull()?.groupValues?.get(1)?.takeIf { id -> id.any { it.isDigit() || it == '_' || it == '-' } }?.let { return it }
                 }
+            }
+        } catch (_: Exception) {}
+        // reads the song itself – for a JSLW secure song, the song inside it
+        return try {
+            com.jslw.genz.audio.AudioFile.open(ctx, s.uri)?.use { f ->
+                val size = f.size
+                fun scan(pos: Long, len: Int): String? {
+                    val b = f.read(pos, len)
+                    // drop the zero bytes of UTF-16 tags so the link reads as plain text
+                    val txt = String(b, Charsets.ISO_8859_1).replace("\u0000", "")
+                    return idInUrl.find(txt)?.groupValues?.get(1)
+                }
+                scan(0, minOf(size, 512L * 1024).toInt())
+                    ?: if (size > 512L * 1024) scan(maxOf(512L * 1024, size - 256L * 1024), minOf(size - 512L * 1024, 256L * 1024).toInt()) else null
             }
         } catch (_: Exception) { null }
     }

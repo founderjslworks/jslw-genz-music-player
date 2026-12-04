@@ -9,39 +9,48 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
 
-/** Random-access reader over any content:// or file:// audio URI. */
-class AudioFile private constructor(
-    private val pfd: ParcelFileDescriptor,
-    private val stream: FileInputStream,
-) : Closeable {
-    val channel: FileChannel = stream.channel
-    val size: Long = try { channel.size() } catch (e: Exception) { pfd.statSize }
+/**
+ * Random-access reader over any content:// or file:// audio URI. For a JSLW secure song (.jslw) it reads the song
+ * inside – decrypted in memory by the JSLW library, block by block – so every tag, cover, lyrics and YouTube reader in
+ * GEN-Z works on protected songs too. Nothing plain is written anywhere.
+ */
+class AudioFile private constructor(private val src: Source) : Closeable {
+    private interface Source : Closeable { val size: Long; fun readAt(pos: Long, dst: ByteArray, off: Int, len: Int): Int }
+
+    private class FileSource(private val pfd: ParcelFileDescriptor) : Source {
+        private val stream = FileInputStream(pfd.fileDescriptor)
+        private val ch: FileChannel = stream.channel
+        override val size: Long = try { ch.size() } catch (e: Exception) { pfd.statSize }
+        override fun readAt(pos: Long, dst: ByteArray, off: Int, len: Int): Int {
+            val bb = ByteBuffer.wrap(dst, off, len); var p = pos; var total = 0
+            while (bb.hasRemaining()) { val r = ch.read(bb, p); if (r <= 0) break; p += r; total += r }
+            return total
+        }
+        override fun close() { try { stream.close() } catch (_: Exception) {}; try { pfd.close() } catch (_: Exception) {} }
+    }
+
+    private class JslwSource(private val r: com.jslw.media.format.JslwReader) : Source {
+        override val size: Long get() = r.length
+        override fun readAt(pos: Long, dst: ByteArray, off: Int, len: Int): Int {
+            var p = pos; var o = off; var left = len; var total = 0
+            while (left > 0 && p < r.length) { val n = r.read(p, dst, o, left); if (n <= 0) break; p += n; o += n; left -= n; total += n }
+            return total
+        }
+        override fun close() = try { r.close() } catch (_: Exception) {}
+    }
+
+    val size: Long get() = src.size
 
     fun read(pos: Long, len: Int): ByteArray {
         val avail = if (size > 0) (size - pos).coerceAtLeast(0L) else len.toLong()
         val n = minOf(len.toLong(), avail).toInt()
-        val buf = ByteBuffer.allocate(n)
-        var p = pos
-        while (buf.hasRemaining()) {
-            val r = channel.read(buf, p)
-            if (r <= 0) break
-            p += r
-        }
-        return if (buf.position() == buf.capacity()) buf.array() else buf.array().copyOf(buf.position())
+        val buf = ByteArray(n)
+        val got = src.readAt(pos, buf, 0, n)
+        return if (got == n) buf else buf.copyOf(got.coerceAtLeast(0))
     }
 
     /** Reads into [dst] from [pos]; returns bytes read (may be short at EOF). */
-    fun readInto(pos: Long, dst: ByteArray, off: Int, len: Int): Int {
-        val bb = ByteBuffer.wrap(dst, off, len)
-        var p = pos
-        var total = 0
-        while (bb.hasRemaining()) {
-            val r = channel.read(bb, p)
-            if (r <= 0) break
-            p += r; total += r
-        }
-        return total
-    }
+    fun readInto(pos: Long, dst: ByteArray, off: Int, len: Int): Int = src.readAt(pos, dst, off, len)
 
     fun ascii(pos: Long, len: Int): String = String(read(pos, len), Charsets.ISO_8859_1)
 
@@ -52,17 +61,20 @@ class AudioFile private constructor(
     fun beShort(pos: Long): Int = ByteBuffer.wrap(read(pos, 2)).order(ByteOrder.BIG_ENDIAN).short.toInt() and 0xFFFF
     fun leShort(pos: Long): Int = ByteBuffer.wrap(read(pos, 2)).order(ByteOrder.LITTLE_ENDIAN).short.toInt() and 0xFFFF
 
-    override fun close() {
-        try { stream.close() } catch (_: Exception) {}
-        try { pfd.close() } catch (_: Exception) {}
-    }
+    override fun close() = src.close()
 
     companion object {
         fun open(ctx: Context, uri: Uri): AudioFile? = try {
-            val pfd = ctx.contentResolver.openFileDescriptor(uri, "r") ?: return null
-            AudioFile(pfd, FileInputStream(pfd.fileDescriptor))
+            // a .jslw song is read from the inside; without a key it stays the sealed file (shown as locked)
+            (if (isJslw(ctx, uri)) try { AudioFile(JslwSource(com.jslw.media.format.android.JslwAndroid.open(ctx, uri))) } catch (_: Exception) { null } else null)
+                ?: ctx.contentResolver.openFileDescriptor(uri, "r")?.let { AudioFile(FileSource(it)) }
         } catch (e: Exception) {
             null
         }
+
+        private fun isJslw(ctx: Context, uri: Uri): Boolean =
+            com.jslw.media.format.android.JslwAndroid.isJslw(uri.lastPathSegment) ||
+                com.jslw.genz.data.Library.songs.any { it.isJslw && it.uri == uri } ||
+                (try { ctx.contentResolver.getType(uri) } catch (_: Exception) { null }) == com.jslw.media.format.android.JslwAndroid.MIME
     }
 }

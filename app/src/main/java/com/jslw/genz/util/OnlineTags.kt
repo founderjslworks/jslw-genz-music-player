@@ -55,9 +55,9 @@ object OnlineTags {
 
     /** Details stored in the file by a YouTube downloader (Opus/Ogg/FLAC comments), as a match – works offline. */
     fun fileMatch(ctx: android.content.Context, s: Song): Match? {
-        if (s.ext !in com.jslw.genz.audio.TagIO.OGG_EXT && s.ext != "flac") return null
+        if (s.tagExt !in com.jslw.genz.audio.TagIO.OGG_EXT && s.tagExt != "flac") return null
         val f = com.jslw.genz.audio.AudioFile.open(ctx, s.uri) ?: return null
-        val c = f.use { if (s.ext == "flac") com.jslw.genz.audio.TagIO.readFlacTags(it)?.comments else com.jslw.genz.audio.TagIO.readOggTags(it)?.comments } ?: return null
+        val c = f.use { if (s.tagExt == "flac") com.jslw.genz.audio.TagIO.readFlacTags(it)?.comments else com.jslw.genz.audio.TagIO.readOggTags(it)?.comments } ?: return null
         val d = com.jslw.genz.audio.YtDescription.parse(c["DESCRIPTION"] ?: c["COMMENT"] ?: c["SYNOPSIS"]) ?: return null
         return Match(d.title ?: s.title, d.artist ?: s.artist, d.album ?: "", "", "", d.year?.toIntOrNull() ?: 0, 0, null, null, "This file")
     }

@@ -86,12 +86,14 @@ class TagEditorActivity : BaseActivity() {
         if (s.track > 0) fTrack.setText((s.track % 1000).toString())
         ArtLoader.load(art, s, dpi(220), large = true)
         (fTitle.parent as? android.view.ViewGroup)?.let { com.jslw.genz.util.Stagger.enter(it, step = 30) }
-        val writable = s.ext in com.jslw.genz.audio.TagWrite.FORMATS
+        // JSLW secure songs: written into the protected file too (sealed again with the same key, then checked)
+        val writable = s.ext in com.jslw.genz.audio.TagWrite.FORMATS || (s.isJslw && Build.VERSION.SDK_INT >= 23)
         writeFile.isEnabled = writable
         // on by default (remembers your last choice): found covers and details go into the song itself
         writeFile.isChecked = writable && com.jslw.genz.data.Prefs.tagWriteFile
         writeFile.setOnCheckedChangeListener { _, v -> if (writeFile.isEnabled) com.jslw.genz.data.Prefs.tagWriteFile = v }
-        if (!writable) writeFile.text = if (s.isJslw) "JSLW secure song: the cover and details you choose are kept in GEN-Z – the sealed file isn't changed" else "Writing into the file works for MP3, FLAC and Opus/Ogg (edits are still saved in GEN-Z)"
+        if (s.isJslw && writable) writeFile.text = "Also write the cover and details into the protected song (sealed again and checked)"
+        if (!writable) writeFile.text = "Writing into the file works for MP3, FLAC, Opus/Ogg and JSLW secure songs (edits are still saved in GEN-Z)"
         findViewById<android.view.View>(R.id.tagPickArt).setOnClickListener { pickImage.launch(arrayOf("image/*")) }
         findViewById<android.view.View>(R.id.tagFindOnline).setOnClickListener { findOnline(null) }
         if (intent.getBooleanExtra("online", false) && savedInstanceState == null) findOnline(null)
@@ -263,7 +265,15 @@ class TagEditorActivity : BaseActivity() {
         val cover = newCover
         Thread {
             val result: Any = try {
-                com.jslw.genz.audio.TagWrite.write(
+                if (song.isJslw) {
+                    // the protected song is sealed again with its own key – never written out in plain form
+                    com.jslw.media.format.android.JslwProtector.retag(this, song.uri, mapOf(
+                        "title" to fTitle.text.toString().trim(), "artist" to fArtist.text.toString().trim(),
+                        "album" to fAlbum.text.toString().trim(), "albumArtist" to fAlbumArtist.text.toString().trim(),
+                        "genre" to fGenre.text.toString().trim(), "year" to fYear.text.toString().trim(),
+                        "track" to fTrack.text.toString().trim()), cover)
+                    true
+                } else com.jslw.genz.audio.TagWrite.write(
                     this, song.uri, song.ext,
                     com.jslw.genz.audio.TagWrite.Fields(
                         fTitle.text.toString().trim(), fArtist.text.toString().trim(), fAlbum.text.toString().trim(),

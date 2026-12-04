@@ -336,12 +336,12 @@ object TagIO {
     fun embeddedLyrics(ctx: Context, song: Song): String? {
         val f = AudioFile.open(ctx, song.uri) ?: return null
         return f.use {
-            when (song.ext) {
+            when (song.tagExt) {
                 "flac" -> readFlacTags(f)?.comments?.let { c -> c["LYRICS"] ?: c["UNSYNCEDLYRICS"] ?: c["SYNCEDLYRICS"] }
                 "ogg", "opus", "oga" -> readOggTags(f)?.comments?.let { c -> c["LYRICS"] ?: c["UNSYNCEDLYRICS"] ?: c["SYNCEDLYRICS"] }
                 "m4a", "mp4", "aac", "alac" -> mp4Lyrics(f)
                 else -> {
-                    val off = id3Offset(f, song.ext)
+                    val off = id3Offset(f, song.tagExt)
                     if (off >= 0) readId3At(f, off)?.lyrics else null
                 }
             }
@@ -354,14 +354,14 @@ object TagIO {
         val key = if (album) "REPLAYGAIN_ALBUM_GAIN" else "REPLAYGAIN_TRACK_GAIN"
         val fallback = if (album) "REPLAYGAIN_TRACK_GAIN" else "REPLAYGAIN_ALBUM_GAIN"
         val raw = f.use {
-            when (song.ext) {
+            when (song.tagExt) {
                 "flac" -> readFlacTags(f)?.comments?.let { c -> c[key] ?: c[fallback] }
                 "ogg", "opus", "oga" -> readOggTags(f)?.comments?.let { c ->
                     c[key] ?: c[fallback] ?: r128ToReplayGain(if (album) c["R128_ALBUM_GAIN"] ?: c["R128_TRACK_GAIN"] else c["R128_TRACK_GAIN"] ?: c["R128_ALBUM_GAIN"])
                 }
                 "m4a", "mp4", "aac", "alac" -> null
                 else -> {
-                    val off = id3Offset(f, song.ext)
+                    val off = id3Offset(f, song.tagExt)
                     if (off >= 0) readId3At(f, off)?.text?.let { t -> t["TXXX:$key"] ?: t["TXXX:$fallback"] } else null
                 }
             }

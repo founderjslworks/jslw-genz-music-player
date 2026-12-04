@@ -10,6 +10,7 @@ class GenZApp : MultiDexApplication() {
     override fun onCreate() {
         super.onCreate()
         app = this
+        com.jslw.genz.audio.JslwInner.app = this
         Prefs.init(this)
         com.jslw.genz.util.Perf.init(this)
         LibraryDb.init(this)

@@ -168,7 +168,7 @@ object Sheets {
             val info = com.jslw.genz.audio.Formats.probe(a, s)
             val plays = LibraryDb.playCount(s.id)
             // Ogg Opus / Vorbis: what the file says about itself (encoder, original rate, loudness, YouTube source…)
-            val ogg = if (s.ext in com.jslw.genz.audio.TagIO.OGG_EXT) try {
+            val ogg = if (s.tagExt in com.jslw.genz.audio.TagIO.OGG_EXT) try {
                 com.jslw.genz.audio.AudioFile.open(a, s.uri)?.use { com.jslw.genz.audio.TagIO.readOggTags(it) }
             } catch (_: Exception) { null } else null
             val ytId = try { com.jslw.genz.util.YouTubeMeta.videoId(a, s) } catch (_: Exception) { null }

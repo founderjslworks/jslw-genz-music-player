@@ -24,6 +24,11 @@ with no internet permission at all.
 ![What's new in GEN-Z Music – Android Auto, car tuning, SoundFit and more](docs/screenshots/whats_new.jpg)
 
 
+## What's new in 1.9.28
+- **Write into JSLW secure songs:** Edit tags & cover can now save the details and cover into the protected song itself – it stays protected and is checked after saving.
+- **Find cover & details online works for secure songs:** GEN-Z now reads the tags inside a secure song, so the YouTube link, downloader details and embedded cover are found again.
+- **Covers for secure songs:** a cover stored inside the protected song is shown when there's no separate one.
+
 ## What's new in 1.9.27
 
 - **Car profiles** – complete JSLW Audio+ setups that switch on by themselves when your car connects (its Bluetooth or Android Auto) and give your own settings back when it disconnects. Rename them, link them to a car, save the current settings into them, or create one from the current settings. Includes **Nissan Magnite** (Happy · Modes Auto · Preset's room 100 % · Detail and Dynamics restore · Hi-Fi with loudness compensation and true-peak protection · Magnite cabin tuning).
