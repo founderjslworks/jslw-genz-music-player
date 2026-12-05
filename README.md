@@ -36,6 +36,7 @@ with no internet permission at all.
   - **Adjust to road noise** (opt-in): GPS speed lifts bass and presence smoothly from 30 km/h, capped at +6 dB. Offline.
   - **Driver focus** (opt-in): delays the right channel 1.2 ms (0.8–1.6) or turns it down 1.5 dB for the driver in a right-hand-drive car.
   - **Listening-time reminder** (opt-in) and a **Route check** log for the sound engine team.
+  - **Keep Stage / Separation in the car** (off by default): to compare by ear; 3D, crossfeed and room stay off.
 - **Album Flow stays put:** it no longer jumps back and forth to the playing album while covers download or the library refreshes – new covers just appear in place.
 - **Slide to album label:** the label now sits on the roomier side of the knob and shrinks to fit, instead of being cut off ("de to albu").
 

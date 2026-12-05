@@ -44,6 +44,8 @@ object CarModeCard {
         statusText(); body.addView(status)
         body.addView(note("In the car GEN-Z keeps one processing stage: 3D, crossfeed, Sound Stage, Separation, Instruments and room are off, with headroom so the car's amplifier never pumps."))
         body.addView(note("Tip: set the car's sound to Natural / Off (Arkamys) and its Bass Boost Off."))
+        body.addView(switch(a, "Keep Stage / Separation in the car", Prefs.carKeepStage) { on -> Prefs.carKeepStage = on; AudioPlus.bump() })
+        body.addView(note("Off is recommended: the car adds its own spatial sound. Switch on to compare by ear – 3D, crossfeed and room stay off either way."))
         if (CarMode.path == CarDsp.Path.BT) body.addView(note("Tip: keep the phone volume at max and adjust on the car – many cars handle Bluetooth volume badly."))
 
         // ---- which car (for the car connected now)

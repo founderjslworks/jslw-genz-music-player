@@ -262,7 +262,7 @@ object AudioPlus {
             c.bass.removeSubBass = p.bassBoost > 0
         }
 
-        val stage = if (car != null) null else if (AutoSound.modesAuto) StageProcessor(rate).apply {
+        val stage = if (car != null && !Prefs.carKeepStage) null else if (AutoSound.modesAuto) StageProcessor(rate).apply {
             // Auto: kept even at 0 so the processor can ease the modes in and out with the music
             val l = AutoSound.live
             this.stage = l.stage; separation = l.sep; instruments = l.inst

@@ -226,6 +226,10 @@ object Prefs {
     var carDriverMs: Float
         get() = f("car_driver_ms", 1.2f)
         set(v) = put { putFloat("car_driver_ms", v) }
+    /** Car Mode 2: keep Stage / Separation / Instruments in the car (off = one processing stage). */
+    var carKeepStage: Boolean
+        get() = b("car_keep_stage", false)
+        set(v) = put { putBoolean("car_keep_stage", v) }
     var carListenReminder: Boolean
         get() = b("car_listen_reminder", false)
         set(v) = put { putBoolean("car_listen_reminder", v) }
