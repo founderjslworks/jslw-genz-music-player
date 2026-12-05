@@ -45,7 +45,7 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleRelease bundleRelease --stacktrace 2>&1 | tee build.log
+          ./gradlew testReleaseUnitTest assembleRelease bundleRelease --stacktrace 2>&1 | tee build.log
 
       - name: Upload artifacts
         if: success()

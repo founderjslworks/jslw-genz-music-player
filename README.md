@@ -25,6 +25,15 @@ with no internet permission at all.
 
 
 ## What's new in 1.9.29
+- **Car Mode 2** – a refined car sound for Android Auto and Bluetooth cars (replaces the 1.9.23 car tuning where they disagree; your car profiles stay):
+  - **Finds the car and the path:** Android Auto (rendered at 48 kHz by GEN-Z itself, deep buffer) or a Bluetooth car (SBC: treble filtered at 16.8 kHz, a little less side treble). Why: the car's own processing and codec decide what helps.
+  - **One processing stage:** 3D, crossfeed, Sound Stage, Separation, Instruments, room and our loudness contour are off in the car – the car adds its own (Arkamys in the Magnite). Tip in the app: car sound Natural / Off, Bass Boost Off.
+  - **Headroom:** pre-amp −3 dB or more, level matching never adds gain, ceiling −1.0 dBTP (Android Auto) / −1.5 dBTP (Bluetooth), no boost below 50 Hz. Why: car amplifiers clip early and their limiters pump.
+  - **Car profiles (editable):** Nissan Magnite (−3 dB at 150 Hz, −2 dB at 4 kHz, up to +3 dB at 60–80 Hz only at low volume), MG Comet EV (high-pass 75 Hz + virtual bass, −2 dB at 200 Hz, +1 dB at 2.5 kHz), Other car (cuts only). Remembered by the car's name.
+  - **Navigation and calls:** music ducks only −6 dB (the car ducks too) and comes back after a call with a short fade.
+  - **Adjust to road noise** (opt-in): GPS speed lifts bass and presence smoothly from 30 km/h, capped at +6 dB. Offline.
+  - **Driver focus** (opt-in): delays the right channel 1.2 ms (0.8–1.6) or turns it down 1.5 dB for the driver in a right-hand-drive car.
+  - **Listening-time reminder** (opt-in) and a **Route check** log for the sound engine team.
 - **Album Flow stays put:** it no longer jumps back and forth to the playing album while covers download or the library refreshes – new covers just appear in place.
 - **Slide to album label:** the label now sits on the roomier side of the knob and shrinks to fit, instead of being cut off ("de to albu").
 
@@ -303,6 +312,26 @@ with no internet permission at all.
   See [docs/privacy-policy.html](docs/privacy-policy.html).
 
 ---
+
+## Car Mode 2
+
+GEN-Z recognises **Android Auto** and **Bluetooth car** connections and switches to a car-safe sound by itself
+(Sound screen › Car Mode 2):
+
+| | Android Auto | Bluetooth car |
+|---|---|---|
+| Audio to the car | uncompressed PCM, rendered at 48 kHz by GEN-Z | SBC |
+| Peak ceiling | −1.0 dBTP | −1.5 dBTP |
+| Treble | full range | low-pass 16.8 kHz, side −2.5 dB above 8 kHz |
+| Volume tip | use the car's knob | phone at max, adjust on the car |
+
+- **One processing stage** – no 3D, crossfeed, stage, separation or room in the car; set the car's own spatial
+  effect (e.g. Arkamys) to Natural / Off and its Bass Boost Off.
+- **Headroom** – pre-amp of at least −3 dB, no net gain from level matching, no boost below 50 Hz.
+- **Profiles** – Nissan Magnite, MG Comet EV and *Other car*, editable and remembered by the car's name.
+- **Navigation ducking** −6 dB; calls pause and resume with a short fade.
+- **Adjust to road noise** (off by default) – GPS speed, offline; turn off the car's speed-dependent volume when on.
+- **Driver focus** (off by default) – centres the sound for the driver; worse for the passenger.
 
 ## Screenshots
 

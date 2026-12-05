@@ -42,6 +42,10 @@ class AudioPlusEngine(ctx: Context, serviceSession: Int) : Engine {
     private val main = Handler(Looper.getMainLooper())
 
     private var outRate = 44100
+    /** The song's own rate; Android Auto renders at 48 kHz (Car Mode 2), resampled here – never by the system. */
+    private var srcRate = 44100
+    private var resampler: CarDsp.Resampler? = null
+    private var rsOut = FloatArray(0)
     private var inChannels = 2
     private var pcmFloat = false
     private var durationMs = 0L
@@ -87,7 +91,9 @@ class AudioPlusEngine(ctx: Context, serviceSession: Int) : Engine {
             }
             d.start()
             inChannels = fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
-            val t = createTrack(fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)) ?: run { d.release(); ex.release(); return false }
+            srcRate = fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            val t = createTrack(CarMode.renderRate(srcRate)) ?: run { d.release(); ex.release(); return false }
+            resampler = if (outRate != srcRate) CarDsp.Resampler(srcRate, outRate) else null
             extractor = ex; codec = d; track = t
             thread = Thread({ loop() }, "genz-audioplus").apply { start() }
             return true
@@ -104,10 +110,12 @@ class AudioPlusEngine(ctx: Context, serviceSession: Int) : Engine {
         val enc = AudioFormat.ENCODING_PCM_FLOAT
         val min = AudioTrack.getMinBufferSize(rate, mask, enc)
         if (min <= 0) null else {
+            // Android Auto (wireless): a deep buffer (~0.5 s) rides out Wi-Fi hiccups; no low-latency mode
+            val bytes = if (CarMode.inCar && CarMode.path == CarDsp.Path.AA) maxOf(min * 4, rate * 4) else maxOf(min * 2, rate * 2 * 4 / 4)
             val t = AudioTrack(
                 Engine.musicAttributes()!!,
                 AudioFormat.Builder().setSampleRate(rate).setChannelMask(mask).setEncoding(enc).build(),
-                maxOf(min * 2, rate * 2 * 4 / 4), AudioTrack.MODE_STREAM, sessionId
+                bytes, AudioTrack.MODE_STREAM, sessionId
             )
             if (t.state != AudioTrack.STATE_INITIALIZED) { t.release(); null } else {
                 outRate = rate
@@ -139,6 +147,7 @@ class AudioPlusEngine(ctx: Context, serviceSession: Int) : Engine {
                         ex.seekTo(sk * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                         dec.flush()
                         processor?.onSeek()          // nothing old may come out of the limiter's look-ahead
+                        resampler?.reset()
                         inputDone = false
                         skipUntilUs = sk * 1000
                         basePosMs = sk
@@ -182,8 +191,19 @@ class AudioPlusEngine(ctx: Context, serviceSession: Int) : Engine {
                             if (out.size < frames * 2) out = FloatArray(frames * 2)
                             toStereo(bb, frames, out)
                             dec.releaseOutputBuffer(oi, false)
-                            processor?.process(out, frames, 2)
-                            write(out, frames * 2)
+                            // the car connected / disconnected: move to a track at the new render rate
+                            if (CarMode.renderRate(srcRate) != outRate) retrack(srcRate)
+                            val rs = resampler
+                            if (rs == null) {
+                                processor?.process(out, frames, 2)
+                                write(out, frames * 2)
+                            } else {
+                                val need = rs.maxOut(frames) * 2
+                                if (rsOut.size < need) rsOut = FloatArray(need)
+                                val n = rs.process(out, frames, rsOut)
+                                processor?.process(rsOut, n, 2)
+                                write(rsOut, n * 2)
+                            }
                         } else dec.releaseOutputBuffer(oi, false)
                         if (eos) {
                             // the last few ms are still in the true-peak look-ahead: let them out
@@ -208,17 +228,24 @@ class AudioPlusEngine(ctx: Context, serviceSession: Int) : Engine {
         pcmFloat = Build.VERSION.SDK_INT >= 24 && f.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
             f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
         val rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-        if (rate != outRate) synchronized(lock) {
-            // e.g. HE-AAC reports half the real rate until decoding starts: move to a matching track
+        // e.g. HE-AAC reports half the real rate until decoding starts: move to a matching track
+        if (rate != srcRate || CarMode.renderRate(rate) != outRate) retrack(rate)
+    }
+
+    private fun retrack(rate: Int) {
+        srcRate = rate
+        val want = CarMode.renderRate(rate)
+        if (want != outRate) synchronized(lock) {
             val old = track
             val pos = position()
-            val n = createTrack(rate) ?: return
+            val n = createTrack(want) ?: return
             n.setVolume(volume)
             track = n
             basePosMs = pos; baseHead = 0
             if (playing) { n.play(); applyParams() }
             try { old?.pause(); old?.flush(); old?.release() } catch (_: Exception) {}
         }
+        resampler = if (outRate != srcRate) (resampler?.takeIf { it.inRate == srcRate && it.outRate == outRate } ?: CarDsp.Resampler(srcRate, outRate)) else null
     }
 
     /** Decoder output (16-bit or float, 1…8 channels) → interleaved stereo float. */
@@ -273,6 +300,8 @@ class AudioPlusEngine(ctx: Context, serviceSession: Int) : Engine {
         playing = true
         try { t.play(); applyParams() } catch (_: Exception) {}
         synchronized(lock) { lock.notifyAll() }
+        // route check: what the system really plays Audio+ on (Android Auto shows up differently per phone)
+        if (Build.VERSION.SDK_INT >= 24) main.postDelayed({ try { track?.let { CarMode.noteRouted(it.routedDevice) } } catch (_: Throwable) {} }, 1500)
     }
 
     override fun pause() {

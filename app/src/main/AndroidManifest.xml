@@ -24,8 +24,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Car Mode 2 · "Adjust to road noise" (opt-in): GPS speed only, offline, never stored or sent -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- only for the optional "Album art online" setting (off by default) -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -53,6 +57,8 @@
 
     <!-- AIR share (JSL WORKS file sharing): lets GEN-Z see it is installed, Android 11+ -->
     <queries>
+        <!-- Car Mode 2: Android Auto connection state (androidx.car.app CarConnection provider) -->
+        <provider android:authorities="androidx.car.app.connection" />
         <package android:name="com.jslw.airshare" />
     </queries>
 
@@ -169,7 +175,7 @@
         <service
             android:name=".playback.MusicService"
             android:exported="true"
-            android:foregroundServiceType="mediaPlayback">
+            android:foregroundServiceType="mediaPlayback|location">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>

@@ -55,6 +55,7 @@ object HiFi {
                 val db = am.getStreamVolumeDb(AudioManager.STREAM_MUSIC, idx, dev).toDouble()
                 if (db.isNaN() || db < -96) 40 * log10(idx.toDouble() / max) else db
             } else 40 * log10(idx.toDouble() / max)
+            CarMode.onVolume(volumeDb)
         } catch (_: Throwable) {}
     }
 

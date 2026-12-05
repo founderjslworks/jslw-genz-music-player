@@ -140,17 +140,20 @@ object AudioPlusCard {
             c.text = name; c.isCheckable = true; c.id = View.generateViewId()
             SkinPainter.styleChip(c); Touch.spring(c)
             c.isChecked = com.jslw.genz.audio.CarProfile.model() == m
-            c.setOnClickListener { Touch.confirm(c); com.jslw.genz.audio.CarProfile.set(m); carText() }
+            c.setOnClickListener { Touch.confirm(c); com.jslw.genz.audio.CarProfile.set(m); if (com.jslw.genz.audio.CarMode.carName.isNotEmpty()) com.jslw.genz.audio.CarMode.setModel(m); carText() }
             cars.addView(c)
         }
         carText()
-        fun carVis() { val v = if (AudioPlus.kind == AudioPlus.KIND_CAR && !AudioPlus.speaker) View.VISIBLE else View.GONE; cars.visibility = v; carNote.visibility = v }
+        // with Car Mode 2 on, the car is chosen in its own section below
+        fun carVis() { val v = if (AudioPlus.kind == AudioPlus.KIND_CAR && !AudioPlus.speaker && !Prefs.carMode2) View.VISIBLE else View.GONE; cars.visibility = v; carNote.visibility = v }
         carVis()
         for (i in 0 until kinds.childCount) kinds.getChildAt(i).setOnClickListener { v ->
             val k = listOf(AudioPlus.KIND_HEADPHONES, AudioPlus.KIND_SPEAKER, AudioPlus.KIND_SOUNDBAR, AudioPlus.KIND_CAR)[i]
             Touch.confirm(v); AudioPlus.setKind(k); outIcon(); carVis()
         }
         body.addView(cars); body.addView(carNote)
+        // ---- Car Mode 2 (Android Auto / Bluetooth car): one stage, car headroom, path rules
+        CarModeCard.add(a, body, ::label, ::note, { s, size, bold -> text(s, size, bold) }, ::px)
         // ---- Car profiles: whole Audio+ setups that switch on when this car connects, and back off afterwards
         body.addView(label("Car profiles"))
         val profBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }

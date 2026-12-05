@@ -206,6 +206,36 @@ object Prefs {
     fun carModel(device: String): String = s("car_model_$device", "")
     fun setCarModel(device: String, m: String) = put { putString("car_model_$device", m) }
 
+    // ---- Car Mode 2
+    /** Car Mode 2: one processing stage, car headroom and the path rules whenever a car is detected. */
+    var carMode2: Boolean
+        get() = b("car_mode2", true)
+        set(v) = put { putBoolean("car_mode2", v) }
+    /** "Adjust to road noise" (GPS speed, offline). */
+    var carRoad: Boolean
+        get() = b("car_road", false)
+        set(v) = put { putBoolean("car_road", v) }
+    /** Driver focus: 0 off, 1 delay the right channel, 2 right −1.5 dB. */
+    var carDriverMode: Int
+        get() = i("car_driver_mode", 0)
+        set(v) = put { putInt("car_driver_mode", v) }
+    var carDriverMs: Float
+        get() = f("car_driver_ms", 1.2f)
+        set(v) = put { putFloat("car_driver_ms", v) }
+    var carListenReminder: Boolean
+        get() = b("car_listen_reminder", false)
+        set(v) = put { putBoolean("car_listen_reminder", v) }
+    /** Route check log (what Android reports while in the car), newest last. */
+    var carRouteLog: String
+        get() = s("car_route_log", "")
+        set(v) = put { putString("car_route_log", v) }
+    /** Edited car EQ bands per model (JSON), empty = JSLW values. */
+    fun carBands(model: String): String = s("car_bands_$model", "")
+    fun setCarBands(model: String, json: String) = put { putString("car_bands_$model", json) }
+    var car2Migrated: Boolean
+        get() = b("car2_migrated", false)
+        set(v) = put { putBoolean("car2_migrated", v) }
+
     /** Car profiles (JSON array) and the one switched on now, with the settings to give back afterwards. */
     var carProfiles: String
         get() = s("car_profiles", "")

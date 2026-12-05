@@ -75,4 +75,6 @@ dependencies {
     implementation("androidx.media:media:1.6.0")
     implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("androidx.multidex:multidex:2.0.1")
+    // Car Mode 2 unit tests (pure JVM: CarDsp + the engine JAR)
+    testImplementation("junit:junit:4.13.2")
 }

@@ -127,6 +127,9 @@ class MusicService : MediaBrowserServiceCompat() {
     private lateinit var am: AudioManager
     private var focusRequest: AudioFocusRequestCompat? = null
     private var resumeOnFocusGain = false
+    /** Car Mode 2: after a call, come back with a short 300 ms fade. */
+    private var carCallFade = false
+    private var duckAnim: ValueAnimator? = null
     private var pausedByNoisy = false
     private var noisyRegistered = false
     private lateinit var session: MediaSessionCompat
@@ -159,10 +162,12 @@ class MusicService : MediaBrowserServiceCompat() {
             val f = android.content.IntentFilter().apply {
                 addAction(android.app.UiModeManager.ACTION_ENTER_CAR_MODE); addAction(android.app.UiModeManager.ACTION_EXIT_CAR_MODE)
                 addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED); addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
+                addAction(com.jslw.genz.audio.CarMode.ACTION_CAR_CONNECTION_UPDATED)
             }
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(carReceiver, f, RECEIVER_EXPORTED) else registerReceiver(carReceiver, f)
         } catch (_: Exception) {}
-        handler.postDelayed({ com.jslw.genz.audio.CarProfiles.evaluate(this) }, 2500)
+        com.jslw.genz.audio.CarMode.init(this)
+        handler.postDelayed(carCheck, 2500)
         sendBroadcast(Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).apply {
             putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
             putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
@@ -632,10 +637,11 @@ class MusicService : MediaBrowserServiceCompat() {
         }
         handler.removeCallbacks(autoStop)
         fadeAnim?.cancel()
-        if (Prefs.fadeIn) { fadeLevel = 0f; applyVolume() } else { fadeLevel = 1f; applyVolume() }
+        val callFade = carCallFade; carCallFade = false
+        if (Prefs.fadeIn || callFade) { fadeLevel = 0f; applyVolume() } else { fadeLevel = 1f; applyVolume() }
         e.start()
         isPlaying = true
-        if (Prefs.fadeIn) fadeTo(1f, 450, null)
+        if (callFade) fadeTo(1f, 300, null) else if (Prefs.fadeIn) fadeTo(1f, 450, null)
         session.isActive = true
         registerNoisy()
         afterStateChange()
@@ -802,15 +808,31 @@ class MusicService : MediaBrowserServiceCompat() {
         }
     }
 
+    private fun duckTo(target: Float, ms: Long) {
+        duckAnim?.cancel()
+        duckAnim = ValueAnimator.ofFloat(duckLevel, target).apply {
+            duration = ms
+            addUpdateListener { duckLevel = it.animatedValue as Float; applyVolume() }
+            start()
+        }
+    }
+
     // ---------------------------------------------------------------- audio focus
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> { resumeOnFocusGain = false; pause() }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { if (isPlaying) { resumeOnFocusGain = true; pause(false) } }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { duckLevel = 0.25f; applyVolume() }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                // in the car the head unit already ducks for navigation: only −6 dB here, faded in 150 ms
+                if (com.jslw.genz.audio.CarMode.inCar) duckTo(0.5f, 150) else { duckAnim?.cancel(); duckLevel = 0.25f; applyVolume() }
+            }
             AudioManager.AUDIOFOCUS_GAIN -> {
-                duckLevel = 1f; applyVolume()
-                if (resumeOnFocusGain) { resumeOnFocusGain = false; play() }
+                if (com.jslw.genz.audio.CarMode.inCar) duckTo(1f, 400) else { duckAnim?.cancel(); duckLevel = 1f; applyVolume() }
+                if (resumeOnFocusGain) {
+                    resumeOnFocusGain = false
+                    carCallFade = com.jslw.genz.audio.CarMode.inCar
+                    play()
+                }
             }
         }
     }
@@ -918,7 +940,10 @@ class MusicService : MediaBrowserServiceCompat() {
             updateFloatingLyrics()
             val now = SystemClock.elapsedRealtime()
             if (now - lastSave > 5000) { lastSave = now; Prefs.queuePosition = position() }
-            if (now - lastVol > 1000) { lastVol = now; com.jslw.genz.audio.HiFi.updateVolume(this@MusicService) }
+            if (now - lastVol > 1000) {
+                lastVol = now; com.jslw.genz.audio.HiFi.updateVolume(this@MusicService)
+                com.jslw.genz.audio.CarMode.listenTick(this@MusicService, isPlaying)
+            }
             if (sleepAt in 1..now && !sleepFinishSong) sleepFire()
             handler.postDelayed(this, 250)
         }
@@ -1010,12 +1035,12 @@ class MusicService : MediaBrowserServiceCompat() {
                     it.type == android.media.AudioDeviceInfo.TYPE_USB_DEVICE)
             } == true
             if (car) handler.postDelayed({ refreshForCar() }, 1200)
-            handler.postDelayed({ com.jslw.genz.audio.CarProfiles.evaluate(this@MusicService) }, 1800)
+            handler.postDelayed(carCheck, 1800)
         }
         override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>?) {
             if (Prefs.seOn) handler.postDelayed({ effectsChanged() }, 300)
             if (Prefs.apOn) handler.postDelayed({ AudioPlus.changed(this@MusicService) }, 300)
-            handler.postDelayed({ com.jslw.genz.audio.CarProfiles.evaluate(this@MusicService) }, 1800)
+            handler.postDelayed(carCheck, 1800)
         }
     } else null
 
@@ -1026,7 +1051,7 @@ class MusicService : MediaBrowserServiceCompat() {
             handler.removeCallbacks(carCheck); handler.postDelayed(carCheck, 1500)
         }
     }
-    private val carCheck = Runnable { com.jslw.genz.audio.CarProfiles.evaluate(this) }
+    private val carCheck = Runnable { com.jslw.genz.audio.CarProfiles.evaluate(this); com.jslw.genz.audio.CarMode.evaluate(this) }
 
     /** A car / Bluetooth unit connected: make sure it finds a live, up-to-date session it can control. */
     private fun refreshForCar() {
@@ -1134,7 +1159,7 @@ class MusicService : MediaBrowserServiceCompat() {
         if (clientPackageName == "com.google.android.projection.gearhead") {
             // Android Auto connected: car profiles may switch on
             com.jslw.genz.audio.CarProfiles.autoClient = true
-            handler.postDelayed({ com.jslw.genz.audio.CarProfiles.evaluate(this) }, 500)
+            handler.postDelayed(carCheck, 500)
         }
         // Android 11+ media resumption asks only for the last song
         if (rootHints?.getBoolean(BrowserRoot.EXTRA_RECENT) == true) return BrowserRoot(AutoBrowse.RECENT_ROOT, Bundle().apply { putBoolean(BrowserRoot.EXTRA_RECENT, true) })
@@ -1369,10 +1394,15 @@ class MusicService : MediaBrowserServiceCompat() {
     private fun goForeground() {
         val n = buildNotification()
         try {
-            ServiceCompat.startForeground(
-                this, NOTIF_ID, n,
-                if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
-            )
+            val media = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
+            // Car Mode 2 "Adjust to road noise": GPS speed while the screen is off needs the location type too
+            val withGps = Build.VERSION.SDK_INT >= 29 && Prefs.carRoad && com.jslw.genz.audio.CarMode.locationGranted(this)
+            try {
+                ServiceCompat.startForeground(this, NOTIF_ID, n, if (withGps) media or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else media)
+            } catch (e: SecurityException) {
+                if (!withGps) throw e
+                ServiceCompat.startForeground(this, NOTIF_ID, n, media)   // started from the background: music first, no GPS
+            }
             foreground = true
         } catch (e: Exception) {
             // Android 12+ may refuse when the app is in the background; keep a normal notification instead.

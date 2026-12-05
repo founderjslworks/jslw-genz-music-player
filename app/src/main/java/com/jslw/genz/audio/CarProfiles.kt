@@ -31,8 +31,8 @@ object CarProfiles {
 
     /** "Nissan Magnite" – Partho's tested setup for the Magnite Turbo (Dec 2026). */
     private fun magnite() = Profile("Nissan Magnite", mutableListOf("magnite", "nissan"), true, JSONObject()
-        .put("apOn", true).put("kind", AudioPlus.KIND_CAR).put("mood", "happy").put("modesAuto", true)
-        .put("room", "mood").put("intensity", 100).put("hqDetail", true).put("hqDynamics", true)
+        .put("apOn", true).put("kind", AudioPlus.KIND_CAR).put("mood", "happy").put("modesAuto", false)
+        .put("room", "off").put("intensity", 100).put("hqDetail", true).put("hqDynamics", true)
         .put("hfOn", true).put("hfLoudness", true).put("hfTruePeak", true).put("carModel", CarProfile.MAGNITE))
 
     fun all(): MutableList<Profile> {

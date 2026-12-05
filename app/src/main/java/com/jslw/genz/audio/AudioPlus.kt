@@ -204,6 +204,8 @@ object AudioPlus {
     // ---------------------------------------------------------------- chain
     /** Builds the processing graph for the current settings (allocates – decoder thread only). */
     fun build(rate: Int, withUserEq: Boolean, tag: MoodTag?, nativeLimiter: Boolean = false): Graph {
+        // Car Mode 2: one processing stage, car headroom, the path's ceiling (null = the chain as before, bit for bit)
+        val car = CarMode.config()
         val auto = Prefs.apMood == AUTO
         val m = if (auto) mood(tag?.moodId ?: "balanced") else mood()
         val k = Prefs.apIntensity.coerceIn(0, 150) / 100.0
@@ -240,23 +242,27 @@ object AudioPlus {
         bass *= 0.85   // tighter: the bass is lifted a little less, so it punches instead of booming
         // a little wider and more open on headphones and in the car (mono-safe: the stage processor keeps the centre)
         val widthScale = if (speaker) 0.5 else if (extSpeaker) 0.8 else if (bar) 1.3 else 1.15
-        val p = SoundPreset(
+        val p0 = SoundPreset(
             m.id, m.name, m.description,
             lowShelfDb = low, highShelfDb = high, bassBoost = bass,
             width = (1.0 + (m.width - 1.0) * k * widthScale).let { if (bar) maxOf(it, 1.0 + 0.15 * k) else it },
             melody = ((m.melody + if (bar) 0.15 else 0.0) * k).coerceAtMost(1.0),
             roomId = roomId, roomWet = roomWet * k,
         )
+        val p = CarDsp.carPreset(p0, car)
         val c = AudioPlusChain(rate)
         c.applyPreset(p)
         // the C++ true-peak limiter (−1 dBTP) is the final stage: the Kotlin sample-peak limiter stands aside
         if (nativeLimiter) c.limiter.ceilingDb = HiFi.KOTLIN_LIMITER_PARKED_DB
+        else if (car != null) c.limiter.ceilingDb = car.ceilingDb
+        // MG Comet: virtual bass from 80 Hz instead of a bass boost (the high-pass takes the sub-bass)
+        if (car != null && car.model == CarDsp.COMET) c.bass.setCutoff(80.0)
         if (speaker) {
             c.bass.setCutoff(150.0)
             c.bass.removeSubBass = p.bassBoost > 0
         }
 
-        val stage = if (AutoSound.modesAuto) StageProcessor(rate).apply {
+        val stage = if (car != null) null else if (AutoSound.modesAuto) StageProcessor(rate).apply {
             // Auto: kept even at 0 so the processor can ease the modes in and out with the music
             val l = AutoSound.live
             this.stage = l.stage; separation = l.sep; instruments = l.inst
@@ -273,21 +279,31 @@ object AudioPlus {
             val eq = ParametricEqualizer(2, rate)
             val n = minOf(f.size, ParametricEqualizer.MAX_BANDS)
             val cur = AutoSound.live.eqDb
-            for (i in 0 until n) eq.setBand(i, autoBand(i, n, f[i], cur.getOrElse(i) { 0f }.toDouble()))
+            for (i in 0 until n) eq.setBand(i, autoBand(i, n, f[i],
+                cur.getOrElse(i) { 0f }.toDouble().let { db -> if (car != null) CarDsp.carUserGain(f[i], db) else db }))
             user = eq
         } else if (withUserEq && eqOn && f.isNotEmpty() && f.size == g.size && g.any { it != 0f }) {
             val eq = ParametricEqualizer(2, rate)
             val n = minOf(f.size, ParametricEqualizer.MAX_BANDS)
             for (i in 0 until n) {
                 val type = when (i) { 0 -> BiquadType.LowShelf; n - 1 -> BiquadType.HighShelf; else -> BiquadType.Peaking }
-                eq.setBand(i, EqBand(type, f[i].toDouble(), g[i].toDouble(), if (type == BiquadType.Peaking) 1.41 else 0.707))
+                val db = g[i].toDouble().let { v -> if (car != null) CarDsp.carUserGain(f[i], v) else v }
+                eq.setBand(i, EqBand(type, f[i].toDouble(), db, if (type == BiquadType.Peaking) 1.41 else 0.707))
             }
-            eq.setPreampDb(-0.5 * (g.maxOrNull() ?: 0f).coerceAtLeast(0f))
+            // in the car the one car pre-amp below covers your EQ too
+            eq.setPreampDb(if (car != null) 0.0 else -0.5 * (g.maxOrNull() ?: 0f).coerceAtLeast(0f))
             user = eq
         }
         // SoundFit: this device's "Tune to my ears" profile, per ear
         val fit = SoundFitStore.active()?.let { pf ->
             try { SoundFitEqualizer(rate).also { pf.apply(it) } } catch (_: Throwable) { null }
+        }
+        if (car != null) {
+            // car pre-amp = −max(3 dB, the largest boost of the car's EQ and yours together)
+            val cab = CarDsp.cabinEq(rate, car)
+            val pre = CarDsp.preampDb(CarDsp.largestBoostDb(rate, cab, user))
+            cab.setPreampDb(pre)
+            return Graph(c, user, null, fit, cab, car, pre)
         }
         return Graph(c, user, stage, fit, CarProfile.equalizer(rate))
     }
@@ -298,7 +314,8 @@ object AudioPlus {
     }
 
     class Graph(val chain: AudioPlusChain, val userEq: ParametricEqualizer?, val stage: StageProcessor?,
-                val soundFit: SoundFitEqualizer? = null, val car: ParametricEqualizer? = null) {
+                val soundFit: SoundFitEqualizer? = null, val car: ParametricEqualizer? = null,
+                val carCfg: CarDsp.Config? = null, val carPreampDb: Double = 0.0) {
         // SoundFit first (it corrects the earphones + your ears), the car's cabin, then your EQ, modes and the preset chain
         fun process(b: JslwAudioBuffer) { soundFit?.process(b); car?.process(b); userEq?.process(b); stage?.process(b); chain.process(b) }
     }
@@ -351,6 +368,10 @@ class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean 
     private var coreLoud = false
     private var corePhon = -1.0
     private var coreXfeed = false
+    private var coreCeil = Double.NaN
+
+    // Car Mode 2: road lift → Bluetooth conditioning → Driver focus (→ safety limiter without the C++ core)
+    private var post: CarDsp.PostStages? = null
 
     /** Extra delay of the C++ core (true-peak look-ahead), frames: 85 at 48 kHz, 79 at 44.1 kHz. */
     val latencyFrames: Int = core?.latencyFrames ?: 0
@@ -359,21 +380,28 @@ class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean 
     fun process(data: FloatArray, frames: Int, channels: Int) {
         processGraph(data, frames, channels)
         if (channels != 2 || frames <= 0) return
+        val car = cur?.carCfg
+        if (car != post?.cfg) post = car?.let { CarDsp.PostStages(rate, it, core != null) }
+        post?.process(data, frames, CarMode.speed())
         synchronized(nativeLock) {
             val n = core ?: return
+            // the car's ceiling: −1.0 dBTP on Android Auto, −1.5 dBTP on Bluetooth (set only while in the car)
+            if (car != null && car.ceilingDb != coreCeil) { n.setCeilingDb(car.ceilingDb); coreCeil = car.ceilingDb }
+            else if (car == null && !coreCeil.isNaN()) { n.setCeilingDb(HiFi.CEILING_DB); coreCeil = Double.NaN }
             // Compare (A/B) hears the original: Hi-Fi stages glide off, only the transparent limiter stays
             val ab = AudioPlus.compare
-            val loud = !ab && HiFi.loudnessOn
+            // in the car the head unit has its own loudness contour: ours stays off (no double bass at low volume)
+            val loud = !ab && HiFi.loudnessOn && car == null
             val phon = if (loud) HiFi.listeningPhon(if (smooth.ready) smooth.lufs else -14.0) else 83.0
             if (loud != coreLoud || kotlin.math.abs(phon - corePhon) >= 1.0) { n.setLoudness(loud, phon); coreLoud = loud; corePhon = phon }
-            val xf = !ab && HiFi.crossfeedOn
+            val xf = !ab && HiFi.crossfeedOn && car == null
             if (xf != coreXfeed) { n.setCrossfeed(xf); coreXfeed = xf }
             n.render(data, 0, frames)
         }
     }
 
     /** After a seek: no old audio may come out of the look-ahead delay. Call from the decoder thread. */
-    fun onSeek() = synchronized(nativeLock) { core?.reset() }
+    fun onSeek() { post?.reset(); synchronized(nativeLock) { core?.reset() } }
 
     /**
      * End of the song: the last [latencyFrames] are still inside the limiter's look-ahead. Pushes silence through
@@ -458,7 +486,9 @@ class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean 
                 if (limiterGrDb(c) < -1.5) {
                     makeup = (makeup * 0.98f).coerceAtLeast(1f)          // yield to the limiter: no pumping
                 } else if (pOut > 1e-9) {
-                    val want = (makeup * sqrt(pIn / pOut) * LOUDNESS_LIFT).toFloat().coerceIn(0.89f, MAX_MAKEUP)   // a touch louder than the original; the true-peak limiter keeps it clean
+                    // in the car: loudness is restored, never raised (at most the car pre-amp back)
+                    val want = if (c.carCfg != null) (makeup * sqrt(pIn / pOut)).toFloat().coerceIn(0.89f, CarDsp.makeupCap(c.carPreampDb))
+                        else (makeup * sqrt(pIn / pOut) * LOUDNESS_LIFT).toFloat().coerceIn(0.89f, MAX_MAKEUP)   // a touch louder than the original; the true-peak limiter keeps it clean
                     makeup += (want - makeup) * 0.03f
                 }
             }
@@ -551,8 +581,13 @@ class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean 
             val changed = eqSet.size != n || (0 until n).any { kotlin.math.abs(eqNow[it] - eqSet[it]) > 0.05f }
             if (changed) {
                 val fr = AudioPlus.bandFreqs
-                for (i in 0 until n) eq.setBand(i, AudioPlus.autoBand(i, n, fr.getOrElse(i) { 1000 }, eqNow[i].toDouble()))
-                eq.setPreampDb(-0.5 * (eqNow.maxOrNull() ?: 0f).coerceAtLeast(0f))
+                val car = c.carCfg != null
+                for (i in 0 until n) {
+                    val hz = fr.getOrElse(i) { 1000 }
+                    // in the car: no boost below 50 Hz, and the car pre-amp covers the rest
+                    eq.setBand(i, AudioPlus.autoBand(i, n, hz, eqNow[i].toDouble().let { if (car) CarDsp.carUserGain(hz, it) else it }))
+                }
+                eq.setPreampDb(if (car) 0.0 else -0.5 * (eqNow.maxOrNull() ?: 0f).coerceAtLeast(0f))
                 eqSet = eqNow.copyOf()
                 AutoSound.live.eqDb = eqNow.copyOf()
             }
