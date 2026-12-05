@@ -112,8 +112,8 @@ object CarModeCard {
             setLabelFormatter { "%.1f ms".format(it) }
             addOnChangeListener { _, v, user -> if (user) { Prefs.carDriverMs = v; AudioPlus.bump() } }
         }
-        fun sliderVis() { slider.visibility = if (Prefs.carDriverMode == CarDsp.DriverFocus.DELAY) android.view.View.VISIBLE else android.view.View.GONE }
-        listOf(CarDsp.DriverFocus.OFF to "Off", CarDsp.DriverFocus.DELAY to "Delay right", CarDsp.DriverFocus.LEVEL to "Right −1.5 dB").forEach { (mode, name) ->
+        fun sliderVis() { slider.visibility = if (Prefs.carDriverMode == CarDsp.DriverFocus.DELAY || Prefs.carDriverMode == CarDsp.DriverFocus.BOTH) android.view.View.VISIBLE else android.view.View.GONE }
+        listOf(CarDsp.DriverFocus.OFF to "Off", CarDsp.DriverFocus.DELAY to "Driver", CarDsp.DriverFocus.BOTH to "Driver + passenger", CarDsp.DriverFocus.LEVEL to "Right −1.5 dB").forEach { (mode, name) ->
             val c = Chip(a); c.text = name; c.isCheckable = true; c.id = android.view.View.generateViewId()
             SkinPainter.styleChip(c); Touch.spring(c)
             c.isChecked = Prefs.carDriverMode == mode
@@ -121,7 +121,7 @@ object CarModeCard {
             focus.addView(c)
         }
         more.addView(focus); sliderVis(); more.addView(slider)
-        more.addView(caption(a, text, "Centres the sound for the driver (right-hand drive) · worse for the passenger", px))
+        more.addView(caption(a, text, "Centres the sound for the driver (right-hand drive, above 110 Hz only) · \"Driver + passenger\" is a gentler middle", px))
 
         more.addView(switchRow(a, R.drawable.ic_hearing, "Listening-time reminder", "After 60 min above ~80 % volume", Prefs.carListenReminder, text, px) { on -> Prefs.carListenReminder = on }.first)
 

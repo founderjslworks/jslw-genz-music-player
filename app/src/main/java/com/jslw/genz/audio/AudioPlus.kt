@@ -171,6 +171,8 @@ object AudioPlus {
             spk = try { SoundEngine.detect(ctx) == SoundEngine.Output.SPEAKER } catch (_: Throwable) { false }
         }
         outputName = name; bluetooth = bt; speaker = spk; hdmi = tv
+        // which headphone this is (Bluetooth class → model names → keywords) for its correction
+        try { Headphones.evaluate(ctx) } catch (_: Throwable) {}
     }
 
     private fun isTvOut(t: Int) = t == AudioDeviceInfo.TYPE_HDMI || t == AudioDeviceInfo.TYPE_HDMI_ARC ||
@@ -203,7 +205,7 @@ object AudioPlus {
 
     // ---------------------------------------------------------------- chain
     /** Builds the processing graph for the current settings (allocates – decoder thread only). */
-    fun build(rate: Int, withUserEq: Boolean, tag: MoodTag?, nativeLimiter: Boolean = false): Graph {
+    fun build(rate: Int, withUserEq: Boolean, tag: MoodTag?, nativeLimiter: Boolean = false, gamma: Double = 1.0): Graph {
         // Car Mode 2: one processing stage, car headroom, the path's ceiling (null = the chain as before, bit for bit)
         val car = CarMode.config()
         val auto = Prefs.apMood == AUTO
@@ -249,7 +251,10 @@ object AudioPlus {
             melody = ((m.melody + if (bar) 0.15 else 0.0) * k).coerceAtMost(1.0),
             roomId = roomId, roomWet = roomWet * k,
         )
-        val p = CarDsp.carPreset(p0, car)
+        // 1.9.30: every enhancement × γ (headroom of this song), the room keeps the bass; headphone caps / 360°
+        var p = CarDsp.carPreset(Enhance.scale(p0, gamma), car)
+        val hp = if (car == null) Headphones.state() else null
+        if (hp != null) p = hp.applyTo(p)
         val c = AudioPlusChain(rate)
         c.applyPreset(p)
         // the C++ true-peak limiter (−1 dBTP) is the final stage: the Kotlin sample-peak limiter stands aside
@@ -305,7 +310,8 @@ object AudioPlus {
             cab.setPreampDb(pre)
             return Graph(c, user, null, fit, cab, car, pre)
         }
-        return Graph(c, user, stage, fit, CarProfile.equalizer(rate))
+        return Graph(c, user, if (hp?.spatialOff == true) null else stage, fit, CarProfile.equalizer(rate),
+            headphone = if (hp?.fitReplaces == true) null else hp?.equalizer(rate), spatialOff = hp?.spatialOff == true)
     }
 
     fun autoBand(i: Int, n: Int, hz: Int, db: Double): EqBand {
@@ -315,16 +321,20 @@ object AudioPlus {
 
     class Graph(val chain: AudioPlusChain, val userEq: ParametricEqualizer?, val stage: StageProcessor?,
                 val soundFit: SoundFitEqualizer? = null, val car: ParametricEqualizer? = null,
-                val carCfg: CarDsp.Config? = null, val carPreampDb: Double = 0.0) {
+                val carCfg: CarDsp.Config? = null, val carPreampDb: Double = 0.0,
+                /** Headphone correction (first in the chain, its own pre-amp). */
+                val headphone: ParametricEqualizer? = null,
+                /** The headphone / Android spatialises itself: our crossfeed stays off too. */
+                val spatialOff: Boolean = false) {
         // SoundFit first (it corrects the earphones + your ears), the car's cabin, then your EQ, modes and the preset chain
-        fun process(b: JslwAudioBuffer) { soundFit?.process(b); car?.process(b); userEq?.process(b); stage?.process(b); chain.process(b) }
+        fun process(b: JslwAudioBuffer) { headphone?.process(b); soundFit?.process(b); car?.process(b); userEq?.process(b); stage?.process(b); chain.process(b) }
     }
 }
 
 /**
  * Runs Audio+ on interleaved stereo float PCM inside a decoder thread: 50 ms crossfades on every change,
- * level matching (never quieter than the original, at most +4 dB, and it backs off while the limiter works so
- * bass-heavy songs never pump), and Auto tagging of the song.
+ * headroom management (γ from the song's peak-to-loudness ratio, a limiter guard, vocal-band level matching and a
+ * bass-band limiter – research A-14), and Auto tagging of the song.
  */
 class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean = true, private val songId: Long = -1L) {
     private val fadeLen = (rate / 20).coerceAtLeast(1)
@@ -335,24 +345,22 @@ class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean 
     private var a: JslwAudioBuffer? = null
     private var b: JslwAudioBuffer? = null
 
-    /**
-     * K-weighting (ITU-R BS.1770): high-pass 38 Hz + high shelf +4 dB above ~1.7 kHz. Level matching compares the
-     * song before and after Audio+ the way the ear does – so added bass no longer turns voices and detail down.
-     */
-    private class KWeight(rate: Int) {
-        private val hs = com.jslworks.soundengine.dsp.BiquadFilter(2).apply { configure(BiquadType.HighShelf, rate.toDouble(), 1681.974450955533, 0.7071752369554196, 3.999843853973347) }
-        private val hp = com.jslworks.soundengine.dsp.BiquadFilter(2).apply { configure(BiquadType.HighPass, rate.toDouble(), 38.13547087602444, 0.5003270373238773, 0.0) }
-        fun weigh(ch: Int, x: Double) = hp.processSample(ch, hs.processSample(ch, x))
-    }
     private val detail = DetailRestore(rate).apply { amount = 0.6 }
     private val dynamics = DynamicRestore(rate).apply { amount = 0.5 }
-    private val kIn = KWeight(rate)
-    private val kOut = KWeight(rate)
 
-    private var pIn = 0.0
-    private var pOut = 0.0
+    // ---- 1.9.30 headroom management (research A-14): the fix for the "suppressed" sound on loud masters
+    /** K-weighted loudness + peak of the dry song → PLR → γ (share of every enhancement), with a limiter guard. */
+    private val kIn = KWeighting(rate)
+    private val head = Headroom(rate)
+    /** Level matching on the vocal band (500 Hz–3 kHz), not full-band K-weighting. */
+    private val vocal = VocalMatch(rate)
+    /** Bass below 140 Hz kept under −2.5 dBFS, so kicks never make the final limiter duck the vocals. */
+    private val bassLim = BassBandLimiter(rate)
     private var makeup = 1f
-    private val avg = 0.02
+    private var appliedGamma = Double.NaN
+    private var lastGr = 0.0
+    /** Audio+ processed this block (the bass-band limiter runs only then: Audio+ off stays bit-identical). */
+    private var graphRan = false
 
     private var tag: MoodTag? = if (songId >= 0) AudioPlus.cachedTag(songId) else null
     private var analyzer: TrackAnalyzer? = null
@@ -380,6 +388,7 @@ class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean 
     fun process(data: FloatArray, frames: Int, channels: Int) {
         processGraph(data, frames, channels)
         if (channels != 2 || frames <= 0) return
+        if (graphRan) { bassLim.guardDb = head.bassGuardDb; bassLim.process(data, frames) }
         val car = cur?.carCfg
         if (car != post?.cfg) post = car?.let { CarDsp.PostStages(rate, it, core != null) }
         post?.process(data, frames, CarMode.speed())
@@ -394,14 +403,19 @@ class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean 
             val loud = !ab && HiFi.loudnessOn && car == null
             val phon = if (loud) HiFi.listeningPhon(if (smooth.ready) smooth.lufs else -14.0) else 83.0
             if (loud != coreLoud || kotlin.math.abs(phon - corePhon) >= 1.0) { n.setLoudness(loud, phon); coreLoud = loud; corePhon = phon }
-            val xf = !ab && HiFi.crossfeedOn && car == null
+            val xf = !ab && HiFi.crossfeedOn && car == null && cur?.spatialOff != true
             if (xf != coreXfeed) { n.setCrossfeed(xf); coreXfeed = xf }
             n.render(data, 0, frames)
+        }
+        // the limiter guard: how hard the final limiter worked on this block
+        if (graphRan) {
+            lastGr = core?.gainReductionDb ?: cur?.chain?.limiter?.gainReductionDb ?: 0.0
+            head.limiter(lastGr, frames); head.advance(frames)
         }
     }
 
     /** After a seek: no old audio may come out of the look-ahead delay. Call from the decoder thread. */
-    fun onSeek() { post?.reset(); synchronized(nativeLock) { core?.reset() } }
+    fun onSeek() { post?.reset(); bassLim.reset(); synchronized(nativeLock) { core?.reset() } }
 
     /**
      * End of the song: the last [latencyFrames] are still inside the limiter's look-ahead. Pushes silence through
@@ -422,13 +436,18 @@ class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean 
 
     private fun processGraph(data: FloatArray, frames: Int, channels: Int) {
         if (channels != 2 || frames <= 0) return
+        graphRan = false
         val g = AudioPlus.generation
-        if (g != gen) {
+        // a new setting, or γ moved enough (at most once per 2 s): rebuild, crossfaded
+        if (g != gen || (cur != null && head.shouldRebuild(appliedGamma))) {
             gen = g
             prev = cur
+            val gamma = head.gamma
             cur = if (AudioPlus.active && !AudioPlus.compare) {
-                try { AudioPlus.build(rate, withUserEq, tag, core != null) } catch (_: Throwable) { null }
+                try { AudioPlus.build(rate, withUserEq, tag, core != null, gamma) } catch (_: Throwable) { null }
             } else null
+            appliedGamma = if (cur != null) gamma else Double.NaN
+            head.rebuilt()
             fadeLeft = if (prev != null || cur != null) fadeLen else 0
         }
         val c = cur
@@ -439,14 +458,16 @@ class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean 
         if (x == null || x.frameCount != frames) { x = JslwAudioBuffer(2, frames, rate); a = x; b = JslwAudioBuffer(2, frames, rate) }
         val y = b!!
         val xl = x.channel(0); val xr = x.channel(1)
-        var sIn = 0.0
+        var peak = 0f
         for (i in 0 until frames) {
             val l = data[2 * i]; val r = data[2 * i + 1]
             xl[i] = l; xr[i] = r
-            // loudness as the ear hears it (K-weighted, ITU-R BS.1770), not raw energy dominated by bass
-            val kl = kIn.weigh(0, l.toDouble()); val kr = kIn.weigh(1, r.toDouble())
-            sIn += kl * kl + kr * kr
+            val m = if (l >= 0) l else -l; val n = if (r >= 0) r else -r
+            if (m > peak) peak = m; if (n > peak) peak = n
         }
+        // the dry song: how much room it leaves (PLR) and its vocal-band level
+        head.dry(kIn.energy(xl, xr, frames), peak, frames)
+        vocal.dry(xl, xr, frames)
 
         if (needTag) {
             val an = analyzer ?: TrackAnalyzer(rate, ANALYZE_SECONDS).also { analyzer = it }
@@ -474,26 +495,14 @@ class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean 
             val mk = makeup
             if (mk != 1f) for (i in 0 until frames) { xl[i] *= mk; xr[i] *= mk }
             c.process(x)
-            var sOut = 0.0
-            for (i in 0 until frames) {
-                val kl = kOut.weigh(0, xl[i].toDouble()); val kr = kOut.weigh(1, xr[i].toDouble())
-                sOut += kl * kl + kr * kr
-            }
-            val blockIn = sIn / frames; val blockOut = sOut / frames
-            if (blockIn > 1e-7) {
-                pIn += (blockIn - pIn) * avg
-                pOut += (blockOut - pOut) * avg
-                if (limiterGrDb(c) < -1.5) {
-                    makeup = (makeup * 0.98f).coerceAtLeast(1f)          // yield to the limiter: no pumping
-                } else if (pOut > 1e-9) {
-                    // in the car: loudness is restored, never raised (at most the car pre-amp back)
-                    val want = if (c.carCfg != null) (makeup * sqrt(pIn / pOut)).toFloat().coerceIn(0.89f, CarDsp.makeupCap(c.carPreampDb))
-                        else (makeup * sqrt(pIn / pOut) * LOUDNESS_LIFT).toFloat().coerceIn(0.89f, MAX_MAKEUP)   // a touch louder than the original; the true-peak limiter keeps it clean
-                    makeup += (want - makeup) * 0.03f
-                }
-            }
+            graphRan = true
+            vocal.wet(xl, xr, frames)
+            // vocal band out = vocal band in (× +1.5 dB only on dynamic songs); in the car never above the original
+            makeup = if (c.carCfg != null) vocal.next(makeup, frames, 1f, 1f, head.yieldFactor(lastGr), CarDsp.makeupCap(c.carPreampDb))
+                else vocal.next(makeup, frames, head.maxMakeup, head.lift, head.yieldFactor(lastGr))
         }
         if (fading) {
+            graphRan = true
             prev?.process(y)
             val yl = y.channel(0); val yr = y.channel(1)
             val done = fadeLen - fadeLeft
@@ -596,8 +605,5 @@ class AudioPlusProcessor(private val rate: Int, private val withUserEq: Boolean 
 
     companion object {
         private const val ANALYZE_SECONDS = 15.0
-        private const val MAX_MAKEUP = 1.78f   // +5 dB
-        /** Audio+ plays +1.5 dB above the original's loudness (K-weighted); it yields whenever the limiter works hard. */
-        private const val LOUDNESS_LIFT = 1.189
     }
 }

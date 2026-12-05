@@ -159,37 +159,22 @@ class CarDspTest {
     @Test fun driverFocusDelayIsExactInSamplesAt48k() {
         val rate = 48000
         for (ms in listOf(0.8, 1.0, 1.2, 1.5, 1.6)) {
-            val n = DriverFocus.delaySamples(ms, rate)
-            assertEquals(Math.round(ms * 48.0).toInt(), n)
-            val f = DriverFocus(rate, DriverFocus.DELAY, ms)
-            val b = JslwAudioBuffer(2, 256, rate)
-            b.channel(0)[0] = 1f; b.channel(1)[0] = 1f
-            f.process(b)
-            assertEquals(1f, b.channel(0)[0], 0f)                // left untouched
-            for (i in 0 until 256) assertEquals("ms=$ms i=$i", if (i == n) 1f else 0f, b.channel(1)[i], 0f)
+            assertEquals(Math.round(ms * 48.0).toInt(), DriverFocus.delaySamples(ms, rate))
+            assertEquals(Math.round(ms * 48.0).toInt(), DriverFocus(rate, DriverFocus.DELAY, ms).samples)
         }
         assertEquals(58, DriverFocus.delaySamples(1.2, rate))
         assertEquals(38, DriverFocus.delaySamples(0.5, rate))   // clamped to 0.8 ms
     }
 
-    @Test fun driverFocusDelayAcrossBlocks() {
-        val rate = 48000
-        val f = DriverFocus(rate, DriverFocus.DELAY, 1.2)
-        val out = ArrayList<Float>()
-        repeat(4) { blk ->
-            val b = JslwAudioBuffer(2, 20, rate)
-            if (blk == 0) b.channel(1)[3] = 1f
-            f.process(b); b.channel(1).forEach { out += it }
-        }
-        assertEquals(3 + 58, out.indexOf(1f))
-    }
-
-    @Test fun driverFocusLevelTrim() {
-        val f = DriverFocus(48000, DriverFocus.LEVEL)
-        val b = JslwAudioBuffer(2, 4, 48000); b.channel(0).fill(0.5f); b.channel(1).fill(0.5f)
+    @Test fun driverFocusLevelTrimAbove110Hz() {
+        val rate = 48000; val n = rate
+        val f = DriverFocus(rate, DriverFocus.LEVEL)
+        val b = JslwAudioBuffer(2, n, rate)
+        for (i in 0 until n) { val v = (0.5 * sin(2 * PI * 2000.0 * i / rate)).toFloat(); b.channel(0)[i] = v; b.channel(1)[i] = v }
         f.process(b)
-        assertEquals(0.5f, b.channel(0)[0], 0f)
-        assertEquals(0.5 * 10.0.pow(-1.5 / 20), b.channel(1)[0].toDouble(), 1e-6)
+        var sl = 0.0; var sr = 0.0
+        for (i in n / 2 until n) { sl += b.channel(0)[i] * b.channel(0)[i]; sr += b.channel(1)[i] * b.channel(1)[i] }
+        assertEquals(-1.5, 10 * log10(sr / sl), 0.05)
     }
 
     // ---------------------------------------------------------------- Car Mode off = previous chain

@@ -286,6 +286,10 @@ object Prefs {
     var tagWriteFile: Boolean
         get() = b("tag_write_file", true)
         set(v) = put { putBoolean("tag_write_file", v) }
+    /** Headphone card choices per output device (JSON): correction, ANC, 360°, trims per ANC state, picked form. */
+    var hpSettings: String
+        get() = s("hp_settings", "{}")
+        set(v) = put { putString("hp_settings", v) }
     /** SoundFit hearing-test profiles per output device (JSON). */
     var sfProfiles: String
         get() = s("sf_profiles", "{}")

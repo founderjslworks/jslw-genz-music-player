@@ -112,6 +112,21 @@ class SoundFitActivity : BaseActivity() {
         full(text("A short listening test through your own earphones. JSLW Audio+ then corrects the sound for this device and your ears – " +
             "the earphones' tuning, the fit, noise cancelling and your hearing, all at once.", 15f, dim = true))
         full(text("🎧  $device", 16f, true), 16)
+        // what to correct: your hearing, or the headphone itself on your ears
+        val modes = com.google.android.material.chip.ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        val modeNote = text("", 13.5f, dim = true)
+        fun modeText() { modeNote.text = if (fitMode == SoundFitStore.MODE_HEADPHONE)
+            "Headphone Fit corrects the headphone on your ears – its bass bloat and recessed voices – more strongly than a hearing correction. " +
+                "Over-ears get an extra 125 Hz tone. It replaces the automatic headphone correction for this headphone."
+            else "Hearing gently corrects how you hear (a comfort correction, never more than a few dB)." }
+        for ((m, label) in listOf(SoundFitStore.MODE_HEARING to "Hearing", SoundFitStore.MODE_HEADPHONE to "Headphone Fit")) {
+            val c = com.google.android.material.chip.Chip(this); c.text = label; c.isCheckable = true; c.id = View.generateViewId()
+            com.jslw.genz.skin.SkinPainter.styleChip(c); c.isChecked = fitMode == m
+            c.setOnClickListener { fitMode = m; modeText() }
+            modes.addView(c)
+        }
+        modeText()
+        full(modes, 8); full(modeNote)
         if (AudioPlus.speaker) full(text("You're on the phone speaker – connect the earphones you want to tune first.", 14f).apply { setTextColor(sk.accent) })
         full(text("Before you start", 16f, true), 18)
         full(text("•  Sit somewhere quiet.\n•  Wear the earphones properly (ANC as you usually use it).\n•  The test sets the volume itself (and puts yours back after).\n" +
@@ -144,6 +159,9 @@ class SoundFitActivity : BaseActivity() {
     private var sinceCatch = 0
     private val rnd = java.util.Random()
     private var userVolume = -1
+    /** "Hearing" (your hearing, gentle) or "Headphone Fit" (the headphone on your ears, stronger – A-12). */
+    private var fitMode = SoundFitStore.MODE_HEARING
+    private var lastFull = false
     private var testVolume = -1
 
     private val am get() = getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -162,11 +180,16 @@ class SoundFitActivity : BaseActivity() {
     }
 
     private fun start(fullTest: Boolean) {
+        lastFull = fullTest
         if (Build.VERSION.SDK_INT < 21) return
         Player.service?.let { s -> wasPlaying = s.isPlaying; if (s.isPlaying) s.pause() }
         lockVolume()
         startVolume = testVolume
-        test = if (fullTest) HearingTest.full() else HearingTest.quick()
+        test = if (fitMode == SoundFitStore.MODE_HEADPHONE) {
+            val base = if (fullTest) com.jslworks.soundengine.dsp.SoundFit.FULL_HZ else com.jslworks.soundengine.dsp.SoundFit.QUICK_HZ
+            val form = com.jslw.genz.audio.Headphones.match?.form ?: com.jslw.genz.audio.HeadphoneProfiles.Form.NONE
+            HearingTest(com.jslw.genz.audio.HeadphoneProfiles.fitFrequencies(base, form))
+        } else if (fullTest) HearingTest.full() else HearingTest.quick()
         catches = 0; falseAlarms = 0; sinceCatch = 0; paused = false
         body.removeAllViews()
         headV = com.jslw.genz.ui.views.HeadView(this, sk.accent, sk.text)
@@ -337,9 +360,9 @@ class SoundFitActivity : BaseActivity() {
         restoreVolume()
         val fa = if (catches > 0) falseAlarms.toDouble() / catches else 0.0
         val bal = if (centreDb.isNaN()) null else (centreDb / 2).coerceIn(-com.jslworks.soundengine.dsp.SoundFit.MAX_BALANCE_DB, com.jslworks.soundengine.dsp.SoundFit.MAX_BALANCE_DB)
-        val p = SoundFitStore.Profile(AudioPlus.outputName, t.frequenciesHz.size > 6, t.frequenciesHz,
+        val p = SoundFitStore.Profile(AudioPlus.outputName, lastFull, t.frequenciesHz,
             t.thresholds[0], t.thresholds[1], System.currentTimeMillis(), true,
-            balanceLeftDb = bal?.let { -it } ?: Double.NaN, balanceRightDb = bal ?: Double.NaN, volume = vol, falseAlarms = fa)
+            balanceLeftDb = bal?.let { -it } ?: Double.NaN, balanceRightDb = bal ?: Double.NaN, volume = vol, falseAlarms = fa, mode = fitMode)
         SoundFitStore.save(p)
         Player.service?.audioPlusChanged()
         body.removeAllViews()

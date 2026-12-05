@@ -205,25 +205,46 @@ object CarDsp {
     }
 
     // ---------------------------------------------------------------- Driver focus (India: right-hand drive)
-    /** Delays the RIGHT channel (the driver sits nearer the right speakers) or trims it −1.5 dB. */
-    class DriverFocus(rate: Int, val mode: Int, ms: Double = DEFAULT_MS) {
+    /**
+     * Delays the RIGHT channel (the driver sits nearer the right speakers) or trims it −1.5 dB – only ABOVE 110 Hz
+     * (Linkwitz-Riley 4th-order split), so both door woofers stay equal and the bass doesn't thin out.
+     * "Driver + passenger" uses 0.45 × the delay. Both channels go through the same split, so below 110 Hz L = R.
+     */
+    class DriverFocus(private val rate: Int, val mode: Int, ms: Double = DEFAULT_MS) {
         companion object {
-            const val OFF = 0; const val DELAY = 1; const val LEVEL = 2
+            const val OFF = 0; const val DELAY = 1; const val LEVEL = 2; const val BOTH = 3
             const val DEFAULT_MS = 1.2; const val MIN_MS = 0.8; const val MAX_MS = 1.6; const val TRIM_DB = -1.5
+            const val SPLIT_HZ = 110.0
+            const val BOTH_FACTOR = 0.45
             fun delaySamples(ms: Double, rate: Int) = (ms.coerceIn(MIN_MS, MAX_MS) * rate / 1000.0).roundToInt()
         }
-        val samples = if (mode == DELAY) delaySamples(ms, rate) else 0
+        val samples = when (mode) {
+            DELAY -> delaySamples(ms, rate)
+            BOTH -> (ms.coerceIn(MIN_MS, MAX_MS) * BOTH_FACTOR * rate / 1000.0).roundToInt()
+            else -> 0
+        }
         private val ring = FloatArray(samples.coerceAtLeast(1))
         private var idx = 0
         private val trim = 10.0.pow(TRIM_DB / 20.0).toFloat()
+        private fun f(t: BiquadType) = BiquadFilter(2).apply { configure(t, rate.toDouble(), SPLIT_HZ, 0.7071067811865476, 0.0) }
+        private val lp1 = f(BiquadType.LowPass); private val lp2 = f(BiquadType.LowPass)
+        private val hp1 = f(BiquadType.HighPass); private val hp2 = f(BiquadType.HighPass)
+
         fun process(b: JslwAudioBuffer) {
-            val r = b.channel(1)
-            when (mode) {
-                DELAY -> for (i in 0 until b.frameCount) { val o = ring[idx]; ring[idx] = r[i]; r[i] = o; idx = (idx + 1) % samples }
-                LEVEL -> for (i in 0 until b.frameCount) r[i] *= trim
+            if (mode == OFF) return
+            val l = b.channel(0); val r = b.channel(1)
+            for (i in 0 until b.frameCount) {
+                val xl = l[i].toDouble(); val xr = r[i].toDouble()
+                val lowL = lp2.processSample(0, lp1.processSample(0, xl)); val highL = hp2.processSample(0, hp1.processSample(0, xl))
+                val lowR = lp2.processSample(1, lp1.processSample(1, xr)); var highR = hp2.processSample(1, hp1.processSample(1, xr))
+                when (mode) {
+                    DELAY, BOTH -> { val o = ring[idx]; ring[idx] = highR.toFloat(); highR = o.toDouble(); idx = (idx + 1) % samples }
+                    LEVEL -> highR *= trim
+                }
+                l[i] = (lowL + highL).toFloat(); r[i] = (lowR + highR).toFloat()
             }
         }
-        fun reset() { ring.fill(0f); idx = 0 }
+        fun reset() { ring.fill(0f); idx = 0; lp1.reset(); lp2.reset(); hp1.reset(); hp2.reset() }
     }
 
     /**

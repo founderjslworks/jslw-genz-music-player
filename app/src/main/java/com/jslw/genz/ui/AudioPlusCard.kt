@@ -131,9 +131,14 @@ object AudioPlusCard {
         val carBox = LinearLayout(a)
         val carVis = CarModeCard.add(a, carBox, { str, size, bold -> text(str, size, bold) }, ::px)
         carVis()
+        // ---- the headphone card: only when the output is headphones
+        val hpBox = LinearLayout(a)
+        val hpVis = HeadphoneCard.add(a, hpBox, { str, size, bold -> text(str, size, bold) }, ::px)
+        hpVis()
+        body.addView(hpBox)
         for (i in 0 until kinds.childCount) kinds.getChildAt(i).setOnClickListener { v ->
             val k = listOf(AudioPlus.KIND_HEADPHONES, AudioPlus.KIND_SPEAKER, AudioPlus.KIND_SOUNDBAR, AudioPlus.KIND_CAR)[i]
-            Touch.confirm(v); AudioPlus.setKind(k); outIcon(); carVis()
+            Touch.confirm(v); AudioPlus.setKind(k); outIcon(); carVis(); hpVis()
         }
         body.addView(carBox)
         // ---- car profiles (inside the car card): whole Audio+ setups that switch on when their car connects

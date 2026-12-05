@@ -24,6 +24,16 @@ with no internet permission at all.
 ![What's new in GEN-Z Music – Android Auto, car tuning, SoundFit and more](docs/screenshots/whats_new.jpg)
 
 
+## What's new in 1.9.30
+- **Fix – "suppressed" sound on loud songs.** Measured (synthetic loud master −8.7 LUFS, PLR 8.5, "Happy" on headphones): the final limiter worked **30 %** of the time and voices dropped **0.76 dB** in 1.9.29; now **under 10 %** and **−0.45 dB**, with the song's dynamics kept (PLR within 1 dB). Dynamic songs keep their lift (bass **+1.8 dB**). How:
+  - **Headroom-aware enhancement:** how much room a song leaves (peak-to-loudness ratio, last 3 s) sets how much Audio+ adds – 35 % on squashed masters, 100 % on dynamic ones; a limiter guard trims it further when needed.
+  - **Voices stay level:** loudness is matched on the vocal band (500 Hz–3 kHz), so added bass no longer turns the singer down; extra loudness only on dynamic songs.
+  - **Bass-band limiter:** bass below 140 Hz is held under −2.5 dBFS with a look-ahead dynamic shelf that leaves the music untouched otherwise (a split-and-sum design raised peaks of squashed songs by 2–4 dB in our tests).
+  - **Room effect keeps the bass:** the small room no longer thins the low end.
+- **Automatic headphone support:** GEN-Z recognises the headphone (Bluetooth class, then model, then keywords – *Beats Studio Buds* stay in-ear) and corrects it: **realme TechLife Studio H1** / over-ears get *Warm-U* (less 150 Hz bloat, clearer voices), **OnePlus Bullets Wireless Z2 ANC** / in-ears and neckbands get *V-shape*; wired stays neutral. A new **Headphones card** (Sound screen) shows the detected model and correction curve, with *Headphone correction*, *ANC on* (separate bass / treble trims for ANC on and off), *Headset 360° on* (our 3D, crossfeed, stage and room step aside; also when Android's spatial audio is on) and a manual type picker.
+- **Headphone Fit (SoundFit):** a new test mode that corrects the headphone on your ears (stronger than the *Hearing* correction; over-ears get an extra 125 Hz tone). A saved Headphone Fit replaces the automatic correction for that headphone.
+- **Car Mode 2:** *Driver focus* now works only above 110 Hz (both door woofers stay equal), plus a new *Driver + passenger* setting.
+
 ## What's new in 1.9.29
 - **Fix – library empty on start ("No albums yet" / "Loading…"):** every start decrypted each protected song three times. Their details are now kept between launches and a new song is opened once, so the library appears at once.
 - **Fix – protected songs sounded low and flat:** since 1.9.28 GEN-Z can read the ReplayGain tags inside protected songs, so *Volume normalisation* started turning them down (often 6–9 dB). Normalisation now targets −14 LUFS like the streaming apps (4 dB less reduction) and never turns a song up. Off in Settings › Volume normalisation plays them at full level, as in 1.9.27.
