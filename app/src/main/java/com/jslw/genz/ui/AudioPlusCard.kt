@@ -127,43 +127,25 @@ object AudioPlusCard {
             kinds.addView(c)
         }
         body.addView(kinds)
-        // ---- JSLW car tuning: the cabin correction for your car
-        val cars = ChipGroup(a).apply { isSingleSelection = true; isSelectionRequired = true }
-        val carNote = note("")
-        fun carText() { carNote.text = when (com.jslw.genz.audio.CarProfile.model()) {
-            com.jslw.genz.audio.CarProfile.MAGNITE -> "Nissan Magnite Turbo: eases the 3-cylinder engine and road drone (100–250 Hz) and lifts voices at 3 kHz, so songs stay clear at highway speed."
-            com.jslw.genz.audio.CarProfile.COMET -> "MG Comet EV: a tiny, quiet cabin swells the bass, so 60–160 Hz is tamed and a little air is added – tight, open sound."
-            else -> "Pick your car for a cabin-tuned sound. These are starting curves (±2 dB), not a measurement of your car – keep the car's own EQ flat."
-        } }
-        for ((m, name) in com.jslw.genz.audio.CarProfile.MODELS) {
-            val c = Chip(a)
-            c.text = name; c.isCheckable = true; c.id = View.generateViewId()
-            SkinPainter.styleChip(c); Touch.spring(c)
-            c.isChecked = com.jslw.genz.audio.CarProfile.model() == m
-            c.setOnClickListener { Touch.confirm(c); com.jslw.genz.audio.CarProfile.set(m); if (com.jslw.genz.audio.CarMode.carName.isNotEmpty()) com.jslw.genz.audio.CarMode.setModel(m); carText() }
-            cars.addView(c)
-        }
-        carText()
-        // with Car Mode 2 on, the car is chosen in its own section below
-        fun carVis() { val v = if (AudioPlus.kind == AudioPlus.KIND_CAR && !AudioPlus.speaker && !Prefs.carMode2) View.VISIBLE else View.GONE; cars.visibility = v; carNote.visibility = v }
+        // ---- the car card: only when the output is a car, or a car / Android Auto is connected
+        val carBox = LinearLayout(a)
+        val carVis = CarModeCard.add(a, carBox, { str, size, bold -> text(str, size, bold) }, ::px)
         carVis()
         for (i in 0 until kinds.childCount) kinds.getChildAt(i).setOnClickListener { v ->
             val k = listOf(AudioPlus.KIND_HEADPHONES, AudioPlus.KIND_SPEAKER, AudioPlus.KIND_SOUNDBAR, AudioPlus.KIND_CAR)[i]
             Touch.confirm(v); AudioPlus.setKind(k); outIcon(); carVis()
         }
-        body.addView(cars); body.addView(carNote)
-        // ---- Car Mode 2 (Android Auto / Bluetooth car): one stage, car headroom, path rules
-        CarModeCard.add(a, body, ::label, ::note, { s, size, bold -> text(s, size, bold) }, ::px)
-        // ---- Car profiles: whole Audio+ setups that switch on when this car connects, and back off afterwards
-        body.addView(label("Car profiles"))
+        body.addView(carBox)
+        // ---- car profiles (inside the car card): whole Audio+ setups that switch on when their car connects
+        carBox.addView(CarModeCard.iconTitle(a, R.drawable.ic_bt_link, "Car profiles", { str, size, bold -> text(str, size, bold) }, ::px, 15f).apply { setPadding(0, px(12), 0, 0) })
         val profBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(profBox)
+        carBox.addView(profBox)
         fun profiles() {
             profBox.removeAllViews()
             val list = com.jslw.genz.audio.CarProfiles.all()
             val on = com.jslw.genz.audio.CarProfiles.active
-            profBox.addView(note(if (on != null) "On now: $on – your own settings come back when the car disconnects."
-                else "A profile switches on by itself when its car connects (Bluetooth name or Android Auto) and gives your settings back afterwards."))
+            profBox.addView(note(if (on != null) "On now: $on · your settings come back when the car disconnects"
+                else "Switch on by themselves when their car connects"))
             for (p in list) {
                 val row = text((if (p.name == on) "● " else "") + p.name, 15f, true).apply {
                     setPadding(px(12), px(10), px(12), px(10))
@@ -236,7 +218,7 @@ object AudioPlusCard {
         }
         profiles()
         com.jslw.genz.audio.CarProfiles.listener = { a.runOnUiThread { if (!a.isFinishing) a.recreate() } }
-        body.addView(note("Tell Audio+ what this is – speakers, soundbars and cars get gentler bass so songs never boom or pump; a soundbar also gets a wider stage and clearer voices. Everything you choose is remembered for this device."))
+        body.addView(note("Tell Audio+ what this is – speakers, soundbars and cars get gentler bass so songs never boom or pump. Remembered for this device."))
         if (AudioPlus.bluetooth) body.addView(note("Tip: keep your earphones' own EQ on Default / Balanced, so two equalizers don't fight."))
         AudioPlus.phoneEffects()?.let { body.addView(note("This phone also has $it. If the sound feels too strong or thin, switch $it off while using Audio+.")) }
 

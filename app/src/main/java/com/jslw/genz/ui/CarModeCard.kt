@@ -20,60 +20,91 @@ import com.google.android.material.slider.Slider
 import com.jslw.genz.audio.AudioPlus
 import com.jslw.genz.audio.CarDsp
 import com.jslw.genz.audio.CarMode
+import com.jslw.genz.R
 import com.jslw.genz.data.Prefs
 import com.jslw.genz.skin.SkinPainter
 import com.jslw.genz.util.Touch
 import com.jslw.genz.util.toast
 
-/** "Car Mode 2" on the Sound screen: status, car, tips, road noise, Driver focus, reminder and the route check. */
+/**
+ * The car card on the Sound screen – shown only when the output is set to Car or a car / Android Auto is connected.
+ * Top: a live graphic (phone → car, the path and the car's EQ curve). Then Car Mode 2, the car, one tip, and the
+ * rarer options folded under "More car settings". Car profiles sit at the bottom of the same card.
+ */
 object CarModeCard {
-    fun add(a: Activity, body: LinearLayout, label: (String) -> TextView, note: (String) -> TextView,
-            text: (String, Float, Boolean) -> TextView, px: (Int) -> Int) {
-        body.addView(label("Car Mode 2"))
-        val status = note("")
-        fun statusText() {
-            status.text = when {
-                !Prefs.carMode2 -> "Off – the car gets the same sound as before."
-                CarMode.path == null -> "Switches on by itself with Android Auto or your car's Bluetooth."
-                !AudioPlus.active -> "Car found (${CarMode.carName}) – switch on JSLW Audio+ to use Car Mode 2."
-                CarMode.path == CarDsp.Path.AA -> "On now: Android Auto · 48 kHz · ${CarMode.label()} · ceiling −1.0 dBTP"
-                else -> "On now: Bluetooth (SBC) · ${CarMode.label()} · ceiling −1.5 dBTP"
+    /** Builds the card into [box]; returns a function that shows or hides it. */
+    fun add(a: Activity, box: LinearLayout, text: (String, Float, Boolean) -> TextView, px: (Int) -> Int): () -> Unit {
+        val sk = com.jslw.genz.skin.SkinManager.current
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(px(14), px(14), px(14), px(14))
+        box.background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = px(22).toFloat(); setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(sk.text, 16)) }
+        box.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(14) }
+
+        // ---- header + graphic
+        box.addView(iconTitle(a, R.drawable.ic_car, "Car", text, px, 18f))
+        val hero = com.jslw.genz.ui.views.CarHeroView(a).apply { model = CarMode.model() }
+        box.addView(hero, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(10) })
+
+        // ---- Car Mode 2
+        val (modeRow, modeSub) = switchRow(a, R.drawable.ic_eq_auto, "Car Mode 2", "", Prefs.carMode2, text, px) { on -> Prefs.carMode2 = on; AudioPlus.bump(); hero.invalidate() }
+        fun status() {
+            modeSub.text = when {
+                !Prefs.carMode2 -> "Off – the car gets the same sound as before"
+                CarMode.path == null -> "Turns on by itself in the car"
+                !AudioPlus.active -> "Switch on JSLW Audio+ to use it"
+                else -> "On · one processing stage · car headroom"
             }
         }
-        body.addView(switch(a, "Car Mode 2", Prefs.carMode2) { on -> Prefs.carMode2 = on; AudioPlus.bump(); statusText() })
-        statusText(); body.addView(status)
-        body.addView(note("In the car GEN-Z keeps one processing stage: 3D, crossfeed, Sound Stage, Separation, Instruments and room are off, with headroom so the car's amplifier never pumps."))
-        body.addView(note("Tip: set the car's sound to Natural / Off (Arkamys) and its Bass Boost Off."))
-        body.addView(switch(a, "Keep Stage / Separation in the car", Prefs.carKeepStage) { on -> Prefs.carKeepStage = on; AudioPlus.bump() })
-        body.addView(note("Off is recommended: the car adds its own spatial sound. Switch on to compare by ear – 3D, crossfeed and room stay off either way."))
-        if (CarMode.path == CarDsp.Path.BT) body.addView(note("Tip: keep the phone volume at max and adjust on the car – many cars handle Bluetooth volume badly."))
+        status(); box.addView(modeRow)
 
-        // ---- which car (for the car connected now)
-        val cars = ChipGroup(a).apply { isSingleSelection = true; isSelectionRequired = true }
+        // ---- which car
+        val cars = ChipGroup(a).apply { isSingleSelection = true; isSelectionRequired = true; setPadding(0, px(6), 0, 0) }
         for (m in listOf(CarDsp.MAGNITE, CarDsp.COMET, CarDsp.OTHER)) {
             val c = Chip(a); c.text = CarMode.label(m); c.isCheckable = true; c.id = android.view.View.generateViewId()
             SkinPainter.styleChip(c); Touch.spring(c)
+            c.setChipIconResource(R.drawable.ic_car); c.isChipIconVisible = true; c.chipIconSize = px(16).toFloat(); c.chipIconTint = c.textColors
             c.isChecked = CarMode.model() == m
-            c.isEnabled = CarMode.carName.isNotEmpty()
-            c.setOnClickListener { Touch.confirm(c); CarMode.setModel(m); statusText() }
+            c.setOnClickListener {
+                Touch.confirm(c)
+                // remembered for this car (Car Mode 2) and for this output (the 1.9.23 tuning when Car Mode 2 is off)
+                CarMode.setModel(m); com.jslw.genz.audio.CarProfile.set(m)
+                hero.model = m; status()
+            }
             cars.addView(c)
         }
-        body.addView(cars)
-        body.addView(note(if (CarMode.carName.isEmpty()) "Connect to the car to choose its profile – it's remembered by the car's name."
-            else "Profile for '${CarMode.carName}'. Starting values from JSLW research – edit them to taste."))
-        body.addView(button(a, px, "Edit car EQ") { editBands(a, CarMode.model()) })
+        box.addView(cars)
+        box.addView(caption(a, text, if (CarMode.carName.isEmpty()) "Pick your car – it's remembered by the car's name" else "For '${CarMode.carName}'", px))
 
-        // ---- Adjust to road noise
-        body.addView(switch(a, "Adjust to road noise", Prefs.carRoad) { on ->
+        // ---- one tip
+        box.addView(tip(a, text, px, if (CarMode.path == CarDsp.Path.BT) "Car sound Natural / Off (Arkamys), Bass Boost Off · phone volume at max, adjust on the car"
+            else "Car sound Natural / Off (Arkamys), Bass Boost Off"))
+
+        // ---- more car settings (folded)
+        val more = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE }
+        val chevron = android.widget.ImageView(a).apply { setImageResource(R.drawable.ic_expand_more); setColorFilter(sk.text) }
+        val moreHead = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(12), 0, px(4))
+            addView(text("More car settings", 15f, true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(chevron, LinearLayout.LayoutParams(px(24), px(24)))
+            setOnClickListener {
+                val open = more.visibility != android.view.View.VISIBLE
+                more.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
+                chevron.animate().rotation(if (open) 180f else 0f).setDuration(200).start()
+            }
+        }
+        box.addView(divider(a, px)); box.addView(moreHead); box.addView(more)
+
+        more.addView(switchRow(a, R.drawable.ic_eq_surround, "Keep Stage / Separation", "Compare by ear · off recommended", Prefs.carKeepStage, text, px) { on -> Prefs.carKeepStage = on; AudioPlus.bump() }.first)
+        more.addView(switchRow(a, R.drawable.ic_speed_car, "Adjust to road noise", "More bass & presence with speed · GPS, offline", Prefs.carRoad, text, px) { on ->
             Prefs.carRoad = on
             if (on && !CarMode.locationGranted(a))
                 androidx.core.app.ActivityCompat.requestPermissions(a, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 7420)
+            if (on) a.toast("Turn off the car's speed-dependent volume (never both)")
             CarMode.updateGps(a); AudioPlus.bump()
-        })
-        body.addView(note("Lifts bass (up to +4 dB) and presence (up to +2 dB) smoothly as you drive faster, from 30 km/h, full at 100 km/h. Uses GPS speed only – offline, nothing is stored or sent. Turn off the car's speed-dependent volume when this is on (never both)."))
+        }.first)
 
-        // ---- Driver focus
-        body.addView(text("Driver focus", 15f, true).apply { setPadding(0, px(14), 0, 0) })
+        // Driver focus
+        more.addView(iconTitle(a, R.drawable.ic_steering, "Driver focus", text, px, 15f).apply { setPadding(0, px(12), 0, 0) })
         val focus = ChipGroup(a).apply { isSingleSelection = true; isSelectionRequired = true }
         val slider = Slider(a).apply {
             valueFrom = CarDsp.DriverFocus.MIN_MS.toFloat(); valueTo = CarDsp.DriverFocus.MAX_MS.toFloat(); stepSize = 0.1f
@@ -89,31 +120,75 @@ object CarModeCard {
             c.setOnClickListener { Touch.confirm(c); Prefs.carDriverMode = mode; AudioPlus.bump(); sliderVis() }
             focus.addView(c)
         }
-        body.addView(focus); sliderVis(); body.addView(slider)
-        body.addView(note("India is right-hand drive: the driver sits nearer the right speakers. Delaying the right channel (default 1.2 ms) or turning it down centres the sound for the driver – it's worse for the passenger."))
+        more.addView(focus); sliderVis(); more.addView(slider)
+        more.addView(caption(a, text, "Centres the sound for the driver (right-hand drive) · worse for the passenger", px))
 
-        // ---- Listening time
-        body.addView(switch(a, "Listening-time reminder", Prefs.carListenReminder) { on -> Prefs.carListenReminder = on })
-        body.addView(note("A gentle reminder after 60 minutes above about 80 % phone volume. In the car the car's own knob also sets the loudness."))
+        more.addView(switchRow(a, R.drawable.ic_hearing, "Listening-time reminder", "After 60 min above ~80 % volume", Prefs.carListenReminder, text, px) { on -> Prefs.carListenReminder = on }.first)
 
-        // ---- Route check
-        body.addView(button(a, px, "Route check (for the sound engine)") { routeCheck(a) })
+        val btns = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, px(8), 0, 0) }
+        btns.addView(button(a, px, R.drawable.ic_equalizer, "Car EQ") { editBands(a, CarMode.model()) { hero.model = CarMode.model() } })
+        btns.addView(button(a, px, R.drawable.ic_info, "Route check") { routeCheck(a) }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = px(8) })
+        more.addView(btns)
+
+        box.addView(divider(a, px))
+        return {
+            box.visibility = if (AudioPlus.kind == AudioPlus.KIND_CAR || CarMode.path != null) android.view.View.VISIBLE else android.view.View.GONE
+            status(); hero.invalidate()
+        }
     }
 
-    private fun switch(a: Activity, title: String, on: Boolean, change: (Boolean) -> Unit) = SwitchCompat(a).apply {
-        text = title; isChecked = on; tag = "skin_text"; textSize = 15f
-        setOnCheckedChangeListener { _, v -> change(v) }
+    fun iconTitle(a: Activity, icon: Int, title: String, text: (String, Float, Boolean) -> TextView, px: (Int) -> Int, size: Float) =
+        LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(android.widget.ImageView(a).apply { setImageResource(icon); setColorFilter(com.jslw.genz.skin.SkinManager.current.accent) },
+                LinearLayout.LayoutParams(px(22), px(22)).apply { marginEnd = px(10) })
+            addView(text(title, size, true))
+        }
+
+    private fun switchRow(a: Activity, icon: Int, title: String, sub: String, on: Boolean, text: (String, Float, Boolean) -> TextView,
+                          px: (Int) -> Int, change: (Boolean) -> Unit): Pair<LinearLayout, TextView> {
+        val subTv = text(sub, 12.5f, false).apply { alpha = 0.7f }
+        val sw = SwitchCompat(a).apply { isChecked = on; setOnCheckedChangeListener { _, v -> change(v) } }
+        val row = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(12), 0, 0)
+            addView(android.widget.ImageView(a).apply { setImageResource(icon); setColorFilter(com.jslw.genz.skin.SkinManager.current.accent) },
+                LinearLayout.LayoutParams(px(22), px(22)).apply { marginEnd = px(12) })
+            addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(text(title, 15f, true)); addView(subTv) },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(sw)
+            setOnClickListener { sw.toggle() }
+        }
+        return row to subTv
     }
 
-    private fun button(a: Activity, px: (Int) -> Int, title: String, click: () -> Unit) =
+    private fun caption(a: Activity, text: (String, Float, Boolean) -> TextView, s: String, px: (Int) -> Int) =
+        text(s, 12.5f, false).apply { alpha = 0.7f; setPadding(0, px(4), 0, 0) }
+
+    private fun tip(a: Activity, text: (String, Float, Boolean) -> TextView, px: (Int) -> Int, s: String) = LinearLayout(a).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(10), px(8), px(10), px(8))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = px(12).toFloat(); setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(com.jslw.genz.skin.SkinManager.current.accent, 28))
+        }
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(10) }
+        addView(android.widget.ImageView(a).apply { setImageResource(R.drawable.ic_info); setColorFilter(com.jslw.genz.skin.SkinManager.current.accent) },
+            LinearLayout.LayoutParams(px(18), px(18)).apply { marginEnd = px(8) })
+        addView(text(s, 12.5f, false), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    }
+
+    fun divider(a: Activity, px: (Int) -> Int) = android.view.View(a).apply {
+        setBackgroundColor(androidx.core.graphics.ColorUtils.setAlphaComponent(com.jslw.genz.skin.SkinManager.current.text, 30))
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, maxOf(1, px(1) / 2)).apply { topMargin = px(12) }
+    }
+
+    private fun button(a: Activity, px: (Int) -> Int, icon: Int, title: String, click: () -> Unit) =
         com.google.android.material.button.MaterialButton(a, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = title; isAllCaps = false
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(8) }
+            text = title; isAllCaps = false; setIconResource(icon); iconSize = px(18)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             setOnClickListener { click() }
         }
 
     /** Simple band editor: Hz, dB and Q per band; types stay as they are. */
-    private fun editBands(a: Activity, model: String) {
+    private fun editBands(a: Activity, model: String, saved: () -> Unit) {
         val bands = CarMode.bands(model)
         val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
         val fields = bands.map { b ->
@@ -135,9 +210,9 @@ object CarModeCard {
                     val (hz, db, q) = fields[i]
                     CarDsp.Band(b.type, hz.text.toString().toDoubleOrNull() ?: b.hz, db.text.toString().toDoubleOrNull() ?: b.db, q.text.toString().toDoubleOrNull() ?: b.q).safe()
                 }
-                CarMode.saveBands(model, out); a.toast("Saved")
+                CarMode.saveBands(model, out); saved(); a.toast("Saved")
             }
-            .setNeutralButton("JSLW values") { _, _ -> CarMode.saveBands(model, null); a.toast("Back to the JSLW values") }
+            .setNeutralButton("JSLW values") { _, _ -> CarMode.saveBands(model, null); saved(); a.toast("Back to the JSLW values") }
             .setNegativeButton("Cancel", null).show()
     }
 
