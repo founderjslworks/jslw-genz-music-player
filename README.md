@@ -24,6 +24,8 @@ with no internet permission at all.
 ![What's new in GEN-Z Music – Android Auto, car tuning, SoundFit and more](docs/screenshots/whats_new.jpg)
 
 
+Full history: [CHANGELOG.md](CHANGELOG.md)
+
 ## What's new in 1.9.30
 - **Fix – "suppressed" sound on loud songs.** Measured (synthetic loud master −8.7 LUFS, PLR 8.5, "Happy" on headphones): the final limiter worked **30 %** of the time and voices dropped **0.76 dB** in 1.9.29; now **under 10 %** and **−0.45 dB**, with the song's dynamics kept (PLR within 1 dB). Dynamic songs keep their lift (bass **+1.8 dB**). How:
   - **Headroom-aware enhancement:** how much room a song leaves (peak-to-loudness ratio, last 3 s) sets how much Audio+ adds – 35 % on squashed masters, 100 % on dynamic ones; a limiter guard trims it further when needed.
