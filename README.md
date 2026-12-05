@@ -24,6 +24,10 @@ with no internet permission at all.
 ![What's new in GEN-Z Music – Android Auto, car tuning, SoundFit and more](docs/screenshots/whats_new.jpg)
 
 
+## What's new in 1.9.29
+- **Album Flow stays put:** it no longer jumps back and forth to the playing album while covers download or the library refreshes – new covers just appear in place.
+- **Slide to album label:** the label now sits on the roomier side of the knob and shrinks to fit, instead of being cut off ("de to albu").
+
 ## What's new in 1.9.28
 - **Write into JSLW secure songs:** Edit tags & cover can now save the details and cover into the protected song itself – it stays protected and is checked after saving.
 - **Find cover & details online works for secure songs:** GEN-Z now reads the tags inside a secure song, so the YouTube link, downloader details and embedded cover are found again.

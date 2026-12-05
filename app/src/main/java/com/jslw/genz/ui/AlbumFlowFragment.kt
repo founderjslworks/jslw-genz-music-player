@@ -218,6 +218,9 @@ class AlbumFlowFragment : Fragment(), Refreshable {
 
     private fun setup() {
         if (view == null) return
+        // a refresh (a cover arrived online, the library was re-scanned) keeps the album you're looking at –
+        // only the first setup jumps to the song that's playing
+        val keep = if (albums.isNotEmpty()) albums.getOrNull(centerPos)?.id else null
         albums = Library.albums
         style = FlowStyles.current()
         emptyView.visibility = if (albums.isEmpty()) View.VISIBLE else View.GONE
@@ -255,7 +258,8 @@ class AlbumFlowFragment : Fragment(), Refreshable {
             bar.tint = SkinManager.current.accent
             bar.onScrub = { pos -> (rv.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(pos, 0) }
         }
-        val start = Player.current?.let { s -> Library.albumOf(s)?.let { a -> albums.indexOf(a) } }?.takeIf { it >= 0 } ?: lastIndex
+        val start = keep?.let { id -> albums.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+            ?: Player.current?.let { s -> Library.albumOf(s)?.let { a -> albums.indexOf(a) } }?.takeIf { it >= 0 } ?: lastIndex
         if (albums.isNotEmpty()) {
             (rv.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(start.coerceIn(0, albums.lastIndex), 0)
         }
@@ -625,7 +629,19 @@ class AlbumFlowFragment : Fragment(), Refreshable {
         }.start()
     }
 
-    override fun refresh() { if (view != null) rv.post { setup() } }
+    override fun refresh() {
+        if (view == null) return
+        rv.post {
+            if (view == null) return@post
+            // same albums (a cover arrived): redraw the covers in place, no rebuild and no jump
+            val now = Library.albums
+            if (now.size == albums.size && now.indices.all { now[it].id == albums[it].id }) {
+                albums = now
+                if (rv.scrollState == RecyclerView.SCROLL_STATE_IDLE) rv.adapter?.notifyItemRangeChanged(0, albums.size)
+                transform()
+            } else setup()
+        }
+    }
 
     override fun onDestroyView() {
         floatAnim?.cancel(); bgAnim?.cancel(); shineAnim?.cancel(); leanAnim?.cancel(); shineAnim = null

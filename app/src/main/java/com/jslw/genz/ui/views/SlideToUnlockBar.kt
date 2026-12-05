@@ -119,12 +119,17 @@ class SlideToUnlockBar @JvmOverloads constructor(ctx: Context, attrs: AttributeS
         stroke.color = 0x33FFFFFF
         c.drawLine(track.left + r, track.bottom - 0.5f * d, track.right - r, track.bottom - 0.5f * d, stroke)
 
-        // shimmering label in the free space right of the knob
-        val textLeft = knobX + knobW + 6 * d
-        val textRight = track.right - 10 * d
+        // shimmering label in the larger free space beside the knob, shrunk to fit – never cut off
+        val rightL = knobX + knobW + 6 * d; val rightR = track.right - 10 * d
+        val leftL = track.left + 10 * d; val leftR = knobX - 6 * d
+        val useLeft = leftR - leftL > rightR - rightL
+        val textLeft = if (useLeft) leftL else rightL
+        val textRight = if (useLeft) leftR else rightR
         val fade = if (steps <= 1) (1f - (knobX - minX()) / (maxX() - minX()).coerceAtLeast(1f) * 1.6f).coerceIn(0f, 1f) else 1f
-        if (textRight - textLeft > 40 * d && fade > 0f) {
-            textPaint.textSize = (height * 0.34f).coerceAtMost(20 * d)
+        textPaint.textSize = (height * 0.34f).coerceAtMost(20 * d)
+        val tw = textPaint.measureText(text)
+        if (tw > textRight - textLeft) textPaint.textSize *= ((textRight - textLeft) / tw).coerceAtLeast(0f)
+        if (textRight - textLeft > 40 * d && textPaint.textSize >= 10 * d && fade > 0f) {
             val cx = (textLeft + textRight) / 2
             val span = textRight - textLeft + 140 * d
             val sweep = (time * 0.55f % 1.3f) / 1.3f
