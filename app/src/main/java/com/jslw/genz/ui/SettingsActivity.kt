@@ -278,8 +278,12 @@ class SettingsActivity : BaseActivity() {
             { Prefs.npDynamicColors }, { Prefs.npDynamicColors = it })
         items += Item.Toggle("Progress bar follows the song", "Colours of the bar change with each song's cover",
             { Prefs.progressFollowsSong }, { Prefs.progressFollowsSong = it })
-        items += Item.Toggle("High refresh rate", "Use the screen's fastest mode (90 / 120 / 144 Hz) for fluid animation",
+        items += Item.Toggle("High refresh rate", "Use the screen's fast modes (90 / 120 / 144 / 240 Hz) for fluid animation",
             { Prefs.highRefresh }, { Prefs.highRefresh = it; recreate() })
+        items += Item.Action("Refresh rate", {
+            val cap = if (Prefs.refreshCap > 0) "${Prefs.refreshCap} Hz max" else "Auto (fastest)"
+            "$cap · screen up to ${Math.round(com.jslw.genz.util.Smooth.maxHz)} Hz · now ${com.jslw.genz.util.Smooth.currentHz(this)} Hz"
+        }) { chooseRefresh() }
         items += Item.Toggle("Keep screen on in Now Playing", "Handy for lyrics or in a dock", { Prefs.keepScreenOn }, { Prefs.keepScreenOn = it })
 
         items += Item.Section("Animations & effects")
@@ -498,6 +502,25 @@ class SettingsActivity : BaseActivity() {
                     "Playlists, favourites and settings are stored only on this device."
             ).setPositiveButton("OK", null).show()
         }
+    }
+
+    /** Auto, or a cap from the rates this screen really has (240 / 165 / 144 / 120 / 90 / 60 Hz). */
+    private fun chooseRefresh() {
+        val rates = com.jslw.genz.util.Smooth.supportedRates(this)
+        val opts = listOf(0) + rates
+        val names = opts.map { if (it == 0) "Auto – fastest the screen offers" else "$it Hz" + if (it <= 60) " (saves battery)" else "" }
+        val cur = opts.indexOf(Prefs.refreshCap).coerceAtLeast(0)
+        val brand = Build.MANUFACTURER.lowercase()
+        val tip = if (brand.contains("oppo") || brand.contains("realme") || brand.contains("oneplus"))
+            "\n\nOn OPPO / realme / OnePlus also set Settings › Display › Screen refresh rate to High (or Auto) – otherwise the phone may hold apps at 60 Hz." else ""
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("Refresh rate")
+            .setSingleChoiceItems(names.toTypedArray(), cur) { d, w ->
+                Prefs.refreshCap = opts[w]; Prefs.highRefresh = true
+                d.dismiss(); recreate()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+        if (tip.isNotEmpty()) toast(tip.trim())
     }
 
     private fun about() = Brand.about(this)

@@ -46,6 +46,8 @@ abstract class BaseActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // some phones reset the window's rate after split screen / PiP / a resolution change: ask again (cheap)
+        com.jslw.genz.util.Smooth.preferHighRefreshRate(this)
         if (appliedSkin != SkinManager.current.id + "#" + SkinManager.generation) recreate()
         else com.jslw.genz.ui.views.Notice.showPending(this)
     }

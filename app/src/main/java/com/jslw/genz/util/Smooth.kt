@@ -19,35 +19,59 @@ import com.jslw.genz.data.Prefs
 object Smooth {
 
     fun preferHighRefreshRate(a: Activity) {
-        if (!Prefs.highRefresh) return
         try {
             @Suppress("DEPRECATION")
             val display: Display? = if (Build.VERSION.SDK_INT >= 30) a.display else a.windowManager.defaultDisplay
             display ?: return
             val lp = a.window.attributes
+            // off = the lowest rate at this resolution (usually 60 Hz); Auto = fastest; a number = at most that
+            val cap = if (!Prefs.highRefresh) 1f else Prefs.refreshCap.takeIf { it > 0 }?.toFloat() ?: Float.MAX_VALUE
             if (Build.VERSION.SDK_INT >= 23) {
                 val cur = display.mode
-                val best = display.supportedModes
-                    .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
-                    .maxByOrNull { it.refreshRate } ?: return
+                val same = display.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+                val best = same.filter { it.refreshRate <= cap + 0.5f }.maxByOrNull { it.refreshRate }
+                    ?: same.minByOrNull { it.refreshRate } ?: return
                 refreshHz = best.refreshRate
-                if (lp.preferredDisplayModeId != best.modeId) {
-                    lp.preferredDisplayModeId = best.modeId
-                    a.window.attributes = lp
-                }
+                maxHz = same.maxOfOrNull { it.refreshRate } ?: best.refreshRate
+                var changed = false
+                if (lp.preferredDisplayModeId != best.modeId) { lp.preferredDisplayModeId = best.modeId; changed = true }
+                // some phones (ColorOS / realme UI) follow the rate hint rather than the mode id: give both
+                if (lp.preferredRefreshRate != best.refreshRate) { lp.preferredRefreshRate = best.refreshRate; changed = true }
+                if (changed) a.window.attributes = lp
                 // Android 15+: jump to the panel's top rate the moment a finger lands (LTPO / 120–240 Hz panels),
                 // then let it relax when nothing moves – instant response without draining the battery.
                 if (Build.VERSION.SDK_INT >= 35) {
-                    try { a.window.setFrameRateBoostOnTouchEnabled(true) } catch (_: Throwable) {}
+                    try { a.window.setFrameRateBoostOnTouchEnabled(Prefs.highRefresh) } catch (_: Throwable) {}
                 }
             } else if (Build.VERSION.SDK_INT >= 21) {
                 @Suppress("DEPRECATION")
-                val max = display.supportedRefreshRates.maxOrNull() ?: return
-                lp.preferredRefreshRate = max
-                a.window.attributes = lp
+                val rates = display.supportedRefreshRates
+                val r = rates.filter { it <= cap + 0.5f }.maxOrNull() ?: rates.minOrNull() ?: return
+                refreshHz = r; maxHz = rates.maxOrNull() ?: r
+                if (lp.preferredRefreshRate != r) { lp.preferredRefreshRate = r; a.window.attributes = lp }
             }
         } catch (_: Exception) {}
     }
+
+    /** Refresh rates this screen offers at its current resolution, fastest first. */
+    fun supportedRates(a: Activity): List<Int> = try {
+        @Suppress("DEPRECATION")
+        val display: Display? = if (Build.VERSION.SDK_INT >= 30) a.display else a.windowManager.defaultDisplay
+        if (display == null) emptyList() else if (Build.VERSION.SDK_INT >= 23) {
+            val cur = display.mode
+            display.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+                .map { Math.round(it.refreshRate) }.distinct().sortedDescending()
+        } else display.supportedRefreshRates.map { Math.round(it) }.distinct().sortedDescending()
+    } catch (_: Exception) { emptyList() }
+
+    /** The screen's real rate right now (the system may lower it to save power). */
+    fun currentHz(a: Activity): Int = try {
+        @Suppress("DEPRECATION")
+        Math.round((if (Build.VERSION.SDK_INT >= 30) a.display else a.windowManager.defaultDisplay)?.refreshRate ?: 60f)
+    } catch (_: Exception) { 60 }
+
+    /** Fastest rate of this screen (60 until known). */
+    @Volatile var maxHz = 60f; private set
 
     /** Highest refresh rate this screen asked for (60 until known). */
     @Volatile var refreshHz = 60f; private set

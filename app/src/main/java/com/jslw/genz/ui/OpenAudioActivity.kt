@@ -14,6 +14,7 @@ import com.jslw.genz.playback.Player
 class OpenAudioActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.jslw.genz.util.Smooth.preferHighRefreshRate(this)
         val uri = intent?.data
         if (uri == null) { finish(); return }
         val song = Library.songs.firstOrNull { it.uri == uri } ?: songFor(uri)

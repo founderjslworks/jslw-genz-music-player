@@ -25,6 +25,8 @@ with no internet permission at all.
 
 
 ## What's new in 1.9.29
+- **Refresh rate for high-end screens:** Settings › Refresh rate – *Auto* (the screen's fastest: 240 / 165 / 144 / 120 / 90 Hz) or a cap from the rates your screen really has (60 Hz saves battery). GEN-Z gives the phone both the display mode and the rate hint (some OPPO / realme phones only follow the hint), asks again when you come back to a screen, and keeps Android 15's touch boost. Tip shown for OPPO / realme / OnePlus: set the phone's own refresh rate to High.
+- **Smoother UI:** Album Flow keeps more covers ready and does less work per frame on fast screens; every animation is time-based, so it runs at the right speed at 60, 120 or 240 Hz.
 - **Car Mode 2** – a refined car sound for Android Auto and Bluetooth cars (replaces the 1.9.23 car tuning where they disagree; your car profiles stay):
   - **Finds the car and the path:** Android Auto (rendered at 48 kHz by GEN-Z itself, deep buffer) or a Bluetooth car (SBC: treble filtered at 16.8 kHz, a little less side treble). Why: the car's own processing and codec decide what helps.
   - **One processing stage:** 3D, crossfeed, Sound Stage, Separation, Instruments, room and our loudness contour are off in the car – the car adds its own (Arkamys in the Magnite). Tip in the app: car sound Natural / Off, Bass Boost Off.

@@ -93,6 +93,10 @@ class AlbumFlowFragment : Fragment(), Refreshable {
         }
         rv.layoutManager = LinearLayoutManager(requireContext(), RecyclerView.HORIZONTAL, false)
         LinearSnapHelper().attachToRecyclerView(rv)
+        // smooth on 90–240 Hz screens: fixed-size items, more covers kept ready, no change animations
+        rv.setHasFixedSize(true)
+        rv.setItemViewCacheSize(if (com.jslw.genz.util.Smooth.highRefresh) 14 else 8)
+        (rv.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)?.supportsChangeAnimations = false
         rv.setChildDrawingOrderCallback { count, i -> if (order.size == count) order[i] else i }
         rv.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
@@ -504,7 +508,8 @@ class AlbumFlowFragment : Fragment(), Refreshable {
             dist[i] = d
             val ad = abs(d)
             val cl = d.coerceIn(-1f, 1f)
-            c.cameraDistance = 9000 * density
+            val cam = 9000 * density
+            if (c.cameraDistance != cam) c.cameraDistance = cam   // only when new: a property write each frame costs a redraw
             c.pivotX = c.width / 2f
             c.pivotY = cover / 2f
             // lean into the motion: the faster you browse, the more the covers tilt (Animation: velocity lean)

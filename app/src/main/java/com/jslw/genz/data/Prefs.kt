@@ -113,6 +113,10 @@ object Prefs {
     var highRefresh: Boolean
         get() = b("high_refresh", true)
         set(v) = put { putBoolean("high_refresh", v) }
+    /** Refresh rate cap in Hz (0 = Auto: the screen's fastest – 240 / 165 / 144 / 120 / 90). */
+    var refreshCap: Int
+        get() = i("refresh_cap", 0)
+        set(v) = put { putInt("refresh_cap", v) }
 
     /** Full-screen player over the lock screen while music plays. */
     var lockScreenPlayer: Boolean
