@@ -89,6 +89,7 @@ object CarProfiles {
 
     /** Turns a profile on by hand ("Apply now"); it stays until the car disconnects or you choose another. */
     fun activate(p: Profile, auto: Boolean = false) {
+        if (p.androidAuto && autoClient) Prefs.carLastAa = p.name
         if (active == null) Prefs.carProfileRestore = capture().toString()
         apply(p.settings)
         Prefs.carProfileActive = p.name
@@ -130,7 +131,8 @@ object CarProfiles {
     /** True while the phone is in an Android Auto (car mode) session. */
     fun androidAuto(ctx: Context): Boolean = try {
         (ctx.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_CAR
-    } catch (_: Exception) { false } || autoClient
+    } catch (_: Exception) { false } || CarMode.queryProjection(ctx)
+    // (the Android Auto app also browses music apps outside the car – its connection alone is not "in the car")
 
     /** Set while Android Auto is connected to GEN-Z's media session. */
     @Volatile var autoClient = false
@@ -139,7 +141,11 @@ object CarProfiles {
     fun pick(ctx: Context, list: List<Profile> = all()): Profile? {
         val names = connectedNames(ctx)
         list.firstOrNull { p -> names.any { n -> p.match.any { m -> m.isNotBlank() && n.contains(m, ignoreCase = true) } } }?.let { return it }
-        if (androidAuto(ctx)) list.filter { it.androidAuto }.singleOrNull()?.let { return it }
+        if (androidAuto(ctx)) {
+            val aa = list.filter { it.androidAuto }
+            // several Android Auto profiles (Magnite, Comet): the one used last in Android Auto, else the first
+            (aa.firstOrNull { it.name == Prefs.carLastAa } ?: aa.firstOrNull())?.let { return it }
+        }
         return null
     }
 

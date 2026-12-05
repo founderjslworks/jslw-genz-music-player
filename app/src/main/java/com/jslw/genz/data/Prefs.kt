@@ -240,6 +240,9 @@ object Prefs {
     /** Edited car EQ bands per model (JSON), empty = JSLW values. */
     fun carBands(model: String): String = s("car_bands_$model", "")
     fun setCarBands(model: String, json: String) = put { putString("car_bands_$model", json) }
+    var carLastAa: String
+        get() = s("car_last_aa", "")
+        set(v) = put { putString("car_last_aa", v) }
     var car2Migrated: Boolean
         get() = b("car2_migrated", false)
         set(v) = put { putBoolean("car2_migrated", v) }

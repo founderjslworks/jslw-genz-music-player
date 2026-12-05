@@ -142,8 +142,12 @@ object CarMode {
     fun evaluate(ctx: Context) {
         val proj = queryProjection(ctx)
         val aa = proj || CarProfiles.androidAuto(ctx)
-        val bt = bluetoothCar(ctx) ?: AudioPlus.outputName.takeIf { AudioPlus.kind == AudioPlus.KIND_CAR && AudioPlus.bluetooth }
-        val p = when { aa -> CarDsp.Path.AA; bt != null && AudioPlus.bluetooth -> CarDsp.Path.BT; else -> null }
+        val btCar = bluetoothCar(ctx)
+        // Bluetooth path only when the music plays on the car itself (not a soundbar or earphones next to it)
+        val btOut = AudioPlus.bluetooth && AudioPlus.kind != AudioPlus.KIND_SOUNDBAR && AudioPlus.kind != AudioPlus.KIND_HEADPHONES &&
+            (AudioPlus.kind == AudioPlus.KIND_CAR || (btCar != null && AudioPlus.outputName.equals(btCar, ignoreCase = true)))
+        val bt = if (btOut) (btCar?.takeIf { AudioPlus.outputName.equals(it, true) } ?: AudioPlus.outputName) else btCar
+        val p = when { aa -> CarDsp.Path.AA; btOut -> CarDsp.Path.BT; else -> null }
         val name = bt ?: if (aa) "Android Auto" else ""
         val was = path
         projection = proj
