@@ -1111,7 +1111,9 @@ class MusicService : MediaBrowserServiceCompat() {
                 if (current !== s) return@post
                 formatInfo = info; lyrics = l; art = bmp
                 com.jslw.genz.skin.Backdrop.set(bmp)
-                trackGain = rg?.let { Math.pow(10.0, it / 20.0).toFloat().coerceAtMost(1f) } ?: 1f
+                // normalise to −14 LUFS like the streaming apps (ReplayGain's own −18 LUFS reference + 4 dB);
+                // loud songs come down less, quiet ones are never pushed up
+                trackGain = rg?.let { Math.pow(10.0, (it + RG_PREAMP_DB) / 20.0).toFloat().coerceAtMost(1f) } ?: 1f
                 applyVolume()
                 if (Prefs.bitPerfect) applyBitPerfect()
                 updateMetadata()
@@ -1463,6 +1465,8 @@ class MusicService : MediaBrowserServiceCompat() {
     private fun toastShort(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
     companion object {
+        /** ReplayGain pre-amp: its −18 LUFS reference + 4 dB = −14 LUFS, the streaming apps' level. */
+        const val RG_PREAMP_DB = 4.0f
         const val CHANNEL = "playback"
         const val NOTIF_ID = 42
         const val LOCK_CHANNEL = "lockscreen"

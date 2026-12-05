@@ -25,6 +25,8 @@ with no internet permission at all.
 
 
 ## What's new in 1.9.29
+- **Fix – library empty on start ("No albums yet" / "Loading…"):** every start decrypted each protected song three times. Their details are now kept between launches and a new song is opened once, so the library appears at once.
+- **Fix – protected songs sounded low and flat:** since 1.9.28 GEN-Z can read the ReplayGain tags inside protected songs, so *Volume normalisation* started turning them down (often 6–9 dB). Normalisation now targets −14 LUFS like the streaming apps (4 dB less reduction) and never turns a song up. Off in Settings › Volume normalisation plays them at full level, as in 1.9.27.
 - **Fix – soundbar sounded suppressed:** the Android Auto app on the phone also browses music apps outside the car, and GEN-Z took that as "in the car" – so car rules (−3 dB pre-amp, no width or room) could stay on for a soundbar. Android Auto now counts only with a real projection session or car mode, and the Bluetooth car path only when the music actually plays on the car.
 - **Refresh rate for high-end screens:** Settings › Refresh rate – *Auto* (the screen's fastest: 240 / 165 / 144 / 120 / 90 Hz) or a cap from the rates your screen really has (60 Hz saves battery). GEN-Z gives the phone both the display mode and the rate hint (some OPPO / realme phones only follow the hint), asks again when you come back to a screen, and keeps Android 15's touch boost. Tip shown for OPPO / realme / OnePlus: set the phone's own refresh rate to High.
 - **Smoother UI:** Album Flow keeps more covers ready and does less work per frame on fast screens; every animation is time-based, so it runs at the right speed at 60, 120 or 240 Hz.

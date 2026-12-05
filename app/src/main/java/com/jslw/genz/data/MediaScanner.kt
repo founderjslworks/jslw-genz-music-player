@@ -172,7 +172,37 @@ object MediaScanner {
                 }
             }
         } catch (_: Exception) {}
-        return found.mapNotNull { x -> try { songFromFile(ctx, x) } catch (_: Exception) { null } }
+        val out = found.mapNotNull { x -> try { songFromFile(ctx, x) } catch (_: Exception) { null } }
+        JslwCache.save(ctx)
+        return out
+    }
+
+    /**
+     * Details of JSLW secure songs, kept between launches (keyed by file, size and date) – so the library opens at
+     * once instead of decrypting every protected song on each start.
+     */
+    private object JslwCache {
+        private var map: HashMap<String, Map<String, String>>? = null
+        private var dirty = false
+        private fun file(ctx: Context) = java.io.File(ctx.filesDir, "jslw_songs.json")
+        @Synchronized fun get(ctx: Context, key: String): Map<String, String>? {
+            if (map == null) map = try {
+                val o = org.json.JSONObject(file(ctx).readText())
+                HashMap<String, Map<String, String>>().apply {
+                    for (k in o.keys()) { val e = o.getJSONObject(k); put(k, e.keys().asSequence().associateWith { e.getString(it) }) }
+                }
+            } catch (_: Exception) { HashMap() }
+            return map!![key]
+        }
+        @Synchronized fun put(key: String, v: Map<String, String>) { map?.put(key, v); dirty = true }
+        @Synchronized fun save(ctx: Context) {
+            if (!dirty) return
+            try {
+                val o = org.json.JSONObject()
+                map?.forEach { (k, v) -> o.put(k, org.json.JSONObject(v)) }
+                file(ctx).writeText(o.toString()); dirty = false
+            } catch (_: Exception) {}
+        }
     }
 
     // ---------------------------------------------------------------- extra folders
@@ -250,6 +280,7 @@ object MediaScanner {
 
     private fun songFromFile(ctx: Context, x: Found): Song? {
         val ext = x.name.substringAfterLast('.', "").lowercase()
+        if (ext == "jslw") return jslwSong(ctx, x)
         val f = AudioFile.open(ctx, x.uri) ?: return null
         return f.use {
             val duration: Long = when (ext) {
@@ -286,6 +317,41 @@ object MediaScanner {
                 uri = x.uri,
             )
         }
+    }
+
+    /** A JSLW secure song: one open for its details and length (from the cache after the first scan). */
+    private fun jslwSong(ctx: Context, x: Found): Song {
+        val ck = x.uri.toString() + "|" + x.size + "|" + x.modified
+        val tags = JslwCache.get(ctx, ck) ?: run {
+            val t = HashMap<String, String>()
+            try {
+                com.jslw.media.format.android.JslwAndroid.open(ctx, x.uri).use { r ->
+                    val m = com.jslw.media.format.android.JslwAndroid.meta(r)
+                    m?.title?.let { t["title"] = it }; m?.artist?.let { t["artist"] = it }; m?.album?.let { t["album"] = it }
+                    m?.albumArtist?.let { t["albumArtist"] = it }; m?.genre?.let { t["genre"] = it }
+                    m?.year?.takeIf { it > 0 }?.let { t["year"] = it.toString() }; m?.track?.takeIf { it > 0 }?.let { t["track"] = it.toString() }
+                    m?.durationMs?.takeIf { it > 0 }?.let { t["durationMs"] = it.toString() }
+                }
+                if (t["durationMs"] == null) jslwDuration(ctx, x.uri).takeIf { it > 0 }?.let { t["durationMs"] = it.toString() }
+                JslwCache.put(ck, t)   // only what decrypted fine is remembered; a locked song is asked again next time
+            } catch (_: Exception) { t["artist"] = "Locked · JSLW"; t["album"] = "JSLW secure files" }
+            t
+        }
+        val key = x.uri.toString()
+        val folderName = x.dir.substringAfterLast('/')
+        val album = tags["album"] ?: folderName
+        val artist = tags["artist"] ?: Song.UNKNOWN
+        return Song(
+            id = -(stableHash(key) and Long.MAX_VALUE) - 1,
+            title = tags["title"] ?: x.name.substringBeforeLast('.'),
+            artist = artist, album = album,
+            albumId = -(stableHash("album:" + album.lowercase() + "|" + (tags["albumArtist"] ?: artist).lowercase()) and Long.MAX_VALUE) - 1,
+            albumArtist = tags["albumArtist"] ?: "", genre = tags["genre"] ?: "",
+            year = tags["year"]?.toIntOrNull() ?: 0, track = tags["track"]?.toIntOrNull() ?: 0,
+            duration = tags["durationMs"]?.toLongOrNull() ?: 0L,
+            path = x.dir + "/" + x.name, folder = x.dir, dateAdded = x.modified,
+            mime = com.jslw.media.format.android.JslwAndroid.MIME, size = x.size, uri = x.uri,
+        )
     }
 
     private fun retrieverTags(ctx: Context, uri: Uri): Map<String, String> = try {
