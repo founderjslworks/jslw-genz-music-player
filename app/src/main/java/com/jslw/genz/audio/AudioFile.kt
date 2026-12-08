@@ -39,6 +39,17 @@ class AudioFile private constructor(private val src: Source) : Closeable {
         override fun close() = try { r.close() } catch (_: Exception) {}
     }
 
+    @androidx.annotation.RequiresApi(23)
+    private class DataSource(private val ds: android.media.MediaDataSource) : Source {
+        override val size: Long = try { ds.size } catch (_: Exception) { -1L }
+        override fun readAt(pos: Long, dst: ByteArray, off: Int, len: Int): Int {
+            var p = pos; var o = off; var left = len; var total = 0
+            while (left > 0) { val n = ds.readAt(p, dst, o, left); if (n <= 0) break; p += n; o += n; left -= n; total += n }
+            return total
+        }
+        override fun close() = try { ds.close() } catch (_: Exception) {}
+    }
+
     val size: Long get() = src.size
 
     fun read(pos: Long, len: Int): ByteArray {
@@ -66,7 +77,10 @@ class AudioFile private constructor(private val src: Source) : Closeable {
     companion object {
         fun open(ctx: Context, uri: Uri): AudioFile? = try {
             // a .jslw song is read from the inside; without a key it stays the sealed file (shown as locked)
-            (if (isJslw(ctx, uri)) try { AudioFile(JslwSource(com.jslw.media.format.android.JslwAndroid.open(ctx, uri))) } catch (_: Exception) { null } else null)
+            (if (com.jslw.genz.jslw.JslwLink.isJslw(uri) && android.os.Build.VERSION.SDK_INT >= 26)
+                com.jslw.genz.jslw.JslwLink.openDataSource(ctx, uri)?.let { AudioFile(DataSource(it)) }
+            else if (isJslw(ctx, uri)) try { AudioFile(JslwSource(com.jslw.media.format.android.JslwAndroid.open(ctx, uri))) } catch (_: Exception) { null }
+            else null)
                 ?: ctx.contentResolver.openFileDescriptor(uri, "r")?.let { AudioFile(FileSource(it)) }
         } catch (e: Exception) {
             null

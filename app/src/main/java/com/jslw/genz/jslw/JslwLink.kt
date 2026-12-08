@@ -45,12 +45,75 @@ object JslwLink {
     } catch (_: Exception) { null }
 
     /**
-     * Opens a seekable [android.media.MediaDataSource] backed by a retained [android.content.ContentProviderClient]
-     * so Android/OEM background freezers cannot suspend AIr grab mid-song while GEN-Z streams from it.
+     * Opens a seekable [android.media.MediaDataSource] streaming decrypted 128 KB chunks directly via
+     * [android.content.ContentProviderClient.call] (no FUSE / ProxyFileDescriptor), keeping AIr grab active
+     * and recovering automatically if the provider process restarts. Falls back to openFile if needed.
      */
     @androidx.annotation.RequiresApi(26)
     fun openDataSource(ctx: Context, uri: Uri): android.media.MediaDataSource? {
-        val client = ctx.contentResolver.acquireContentProviderClient(AUTHORITY) ?: return null
+        val name = uri.lastPathSegment ?: return openFdDataSource(ctx, uri)
+        var client = ctx.contentResolver.acquireUnstableContentProviderClient(AUTHORITY) ?: return null
+        fun callStream(offset: Long, size: Int): android.os.Bundle? = try {
+            client.call("stream", name, android.os.Bundle().apply { putLong("offset", offset); putInt("size", size) })
+        } catch (_: android.os.DeadObjectException) {
+            try { client.close() } catch (_: Throwable) {}
+            client = ctx.contentResolver.acquireUnstableContentProviderClient(AUTHORITY) ?: return null
+            try { client.call("stream", name, android.os.Bundle().apply { putLong("offset", offset); putInt("size", size) }) } catch (_: Throwable) { null }
+        } catch (_: Throwable) { null }
+
+        val first = callStream(0L, 131072) ?: run {
+            try { client.close() } catch (_: Throwable) {}
+            return openFdDataSource(ctx, uri)
+        }
+        val total = first.getLong("total", -1L)
+        if (total <= 0L) {
+            try { client.close() } catch (_: Throwable) {}
+            return null
+        }
+        return object : android.media.MediaDataSource() {
+            private var closed = false
+            private var cachePos = 0L
+            private var cacheData = first.getByteArray("data") ?: ByteArray(0)
+            override fun getSize(): Long = total
+
+            @Synchronized
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+                if (closed || position < 0L || position >= total) return -1
+                if (size == 0) return 0
+                val want = minOf(size.toLong(), total - position).toInt()
+                var done = 0
+                while (done < want) {
+                    val cur = position + done
+                    if (cur < cachePos || cur >= cachePos + cacheData.size) {
+                        val b = callStream(cur, 131072)
+                            ?: throw java.io.IOException("AIr grab stream read failed at $cur")
+                        val bytes = b.getByteArray("data") ?: ByteArray(0)
+                        if (bytes.isEmpty()) break
+                        cachePos = cur
+                        cacheData = bytes
+                    }
+                    val offInCache = (cur - cachePos).toInt()
+                    val n = minOf(want - done, cacheData.size - offInCache)
+                    if (n <= 0) break
+                    System.arraycopy(cacheData, offInCache, buffer, offset + done, n)
+                    done += n
+                }
+                return if (done > 0) done else -1
+            }
+
+            @Synchronized
+            override fun close() {
+                if (closed) return
+                closed = true
+                cacheData = ByteArray(0)
+                try { client.close() } catch (_: Throwable) {}
+            }
+        }
+    }
+
+    @androidx.annotation.RequiresApi(26)
+    private fun openFdDataSource(ctx: Context, uri: Uri): android.media.MediaDataSource? {
+        val client = ctx.contentResolver.acquireUnstableContentProviderClient(AUTHORITY) ?: return null
         val pfd = try {
             client.openFile(uri, "r")
         } catch (_: Throwable) {
