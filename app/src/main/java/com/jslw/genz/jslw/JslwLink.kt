@@ -53,13 +53,15 @@ object JslwLink {
     fun openDataSource(ctx: Context, uri: Uri): android.media.MediaDataSource? {
         val name = uri.lastPathSegment ?: return openFdDataSource(ctx, uri)
         var client = ctx.contentResolver.acquireUnstableContentProviderClient(AUTHORITY) ?: return null
-        fun callStream(offset: Long, size: Int): android.os.Bundle? = try {
-            client.call("stream", name, android.os.Bundle().apply { putLong("offset", offset); putInt("size", size) })
-        } catch (_: android.os.DeadObjectException) {
-            try { client.close() } catch (_: Throwable) {}
-            client = ctx.contentResolver.acquireUnstableContentProviderClient(AUTHORITY) ?: return null
-            try { client.call("stream", name, android.os.Bundle().apply { putLong("offset", offset); putInt("size", size) }) } catch (_: Throwable) { null }
-        } catch (_: Throwable) { null }
+        fun callStream(offset: Long, size: Int): android.os.Bundle? {
+            return try {
+                client.call("stream", name, android.os.Bundle().apply { putLong("offset", offset); putInt("size", size) })
+            } catch (_: android.os.DeadObjectException) {
+                try { client.close() } catch (_: Throwable) {}
+                client = ctx.contentResolver.acquireUnstableContentProviderClient(AUTHORITY) ?: return null
+                try { client.call("stream", name, android.os.Bundle().apply { putLong("offset", offset); putInt("size", size) }) } catch (_: Throwable) { null }
+            } catch (_: Throwable) { null }
+        }
 
         val first = callStream(0L, 131072) ?: run {
             try { client.close() } catch (_: Throwable) {}
