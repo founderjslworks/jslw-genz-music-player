@@ -107,10 +107,10 @@ object Sheets {
         opts += Option(R.drawable.ic_search, "Find cover & details online") {
             a.startActivity(Intent(a, TagEditorActivity::class.java).putExtra("song", s.id).putExtra("online", true))
         }
-        if (!s.isJslw) opts += Option(R.drawable.ic_cut, "Make ringtone") {
+        if (!s.isProtectedJslw) opts += Option(R.drawable.ic_cut, "Make ringtone") {
             a.startActivity(Intent(a, RingtoneCutterActivity::class.java).putExtra("song", s.id))
         }
-        if (!s.isJslw && android.os.Build.VERSION.SDK_INT >= 23) opts += Option(R.drawable.ic_lock, "Protect as .jslw") { JslwProtect.confirm(a, listOf(s)) }
+        if (!s.isProtectedJslw && android.os.Build.VERSION.SDK_INT >= 23) opts += Option(R.drawable.ic_lock, "Protect as .jslw") { JslwProtect.confirm(a, listOf(s)) }
         opts += more
         opts += Option(R.drawable.ic_info, "File info") { fileInfo(a, s) }
         opts += Option(R.drawable.ic_airshare, "Send with AIR share") { AirShare.send(a, listOf(s)) }

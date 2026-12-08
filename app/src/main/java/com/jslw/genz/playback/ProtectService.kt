@@ -40,7 +40,7 @@ class ProtectService : Service() {
         fun resume(ctx: Context) {
             if (running) return
             val q = Prefs.protectQueue
-            val ids = Library.songs.filter { it.path in q && !it.isJslw && !JslwProtect.isProtected(it) }.map { it.id }
+            val ids = Library.songs.filter { it.path in q && !it.isProtectedJslw && !JslwProtect.isProtected(it) }.map { it.id }
             if (ids.isEmpty()) { Prefs.protectQueue = emptySet(); return }
             try { start(ctx, ids.toLongArray()) } catch (_: Exception) {}
         }
@@ -77,7 +77,7 @@ class ProtectService : Service() {
         wl.acquire(6 * 60 * 60 * 1000L)
         var done = 0; var failed = 0
         // the songs are picked once at the start, so a library refresh during the run can't drop any
-        val songs = ids.toList().mapNotNull { Library.song(it) }.filter { !it.isJslw && !JslwProtect.isProtected(it) }
+        val songs = ids.toList().mapNotNull { Library.song(it) }.filter { !it.isProtectedJslw && !JslwProtect.isProtected(it) }
         Prefs.protectQueue = Prefs.protectQueue + songs.map { it.path }
         val errors = LinkedHashMap<String, String>()
         try {

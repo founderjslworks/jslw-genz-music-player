@@ -55,7 +55,7 @@ class RingtoneCutterActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         song = Library.song(intent.getLongExtra("song", 0)) ?: run { finish(); return }
         // .jslw stays sealed: no plain copies (ringtones, exports) are ever made from it
-        if (song.isJslw) { toast("JSLW secure songs can't be cut into ringtones"); finish(); return }
+        if (song.isProtectedJslw) { toast("JSLW secure songs can't be cut into ringtones"); finish(); return }
         setContentView(R.layout.activity_ringtone)
         setupScreen(findViewById(R.id.root))
         header("Ringtone maker")

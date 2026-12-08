@@ -73,8 +73,10 @@ class AudioFile private constructor(private val src: Source) : Closeable {
         }
 
         private fun isJslw(ctx: Context, uri: Uri): Boolean =
-            com.jslw.media.format.android.JslwAndroid.isJslw(uri.lastPathSegment) ||
-                com.jslw.genz.data.Library.songs.any { it.isJslw && it.uri == uri } ||
-                (try { ctx.contentResolver.getType(uri) } catch (_: Exception) { null }) == com.jslw.media.format.android.JslwAndroid.MIME
+            !com.jslw.genz.jslw.JslwLink.isJslw(uri) && (
+                com.jslw.media.format.android.JslwAndroid.isJslw(uri.lastPathSegment) ||
+                    com.jslw.genz.data.Library.songs.any { it.isJslw && it.uri == uri } ||
+                    (try { ctx.contentResolver.getType(uri) } catch (_: Exception) { null }) == com.jslw.media.format.android.JslwAndroid.MIME
+            )
     }
 }

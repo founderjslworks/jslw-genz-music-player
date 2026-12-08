@@ -282,7 +282,7 @@ object Formats {
                     mime.contains("wma") || mime.contains("x-ms") -> "WMA" to false
                     else -> mime.substringAfter('/').uppercase(Locale.US) to false
                 }
-                info = FormatInfo(if (song.isJslw) "JSLW · $name" else name, rate, if (lossless && bits == 0 && name == "ALAC") 16 else bits, ch, br, lossless)
+                info = FormatInfo(if (song.isProtectedJslw) "JSLW · $name" else name, rate, if (lossless && bits == 0 && name == "ALAC") 16 else bits, ch, br, lossless)
                 break
             }
             ex.release()
