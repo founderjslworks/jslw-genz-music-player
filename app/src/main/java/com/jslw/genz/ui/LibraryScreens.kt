@@ -245,7 +245,7 @@ class BrowseFragment : BaseListFragment() {
         val m = PopupMenu(requireContext(), anchor)
         m.menu.add("Play"); m.menu.add("Shuffle"); m.menu.add("Play next"); m.menu.add("Add to queue"); m.menu.add("Add to playlist…")
         m.menu.add("Send with AIR share")
-        if (android.os.Build.VERSION.SDK_INT >= 23 && songs.any { !it.isJslw }) m.menu.add("Protect as .jslw")
+        if (android.os.Build.VERSION.SDK_INT >= 23 && songs.any { !it.isProtectedJslw }) m.menu.add("Protect as .jslw")
         if (folder != null) m.menu.add("Hide this folder")
         m.setOnMenuItemClickListener { item ->
             val c = requireContext()

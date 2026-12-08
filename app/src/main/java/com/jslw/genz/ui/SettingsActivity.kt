@@ -381,7 +381,7 @@ class SettingsActivity : BaseActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 23) items += Item.Section("JSLW secure songs")
         if (android.os.Build.VERSION.SDK_INT >= 23) items += Item.Action("Protect all songs as .jslw", {
             if (com.jslw.genz.playback.ProtectService.running) "Working in the background – see the notification"
-            else "${Library.songs.count { !it.isJslw && !JslwProtect.isProtected(it) }} songs not protected yet · originals are kept"
+            else "${Library.songs.count { !it.isProtectedJslw && !JslwProtect.isProtected(it) }} songs not protected yet · originals are kept"
         }) { JslwProtect.confirm(this, Library.songs) }
         if (Prefs.protectErrors.isNotEmpty()) items += Item.Action("Songs that couldn't be protected",
             { "${Prefs.protectErrors.size} in the last run · tap to see why and try again" }) {
