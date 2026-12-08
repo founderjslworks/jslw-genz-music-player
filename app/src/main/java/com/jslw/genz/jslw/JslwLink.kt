@@ -43,4 +43,71 @@ object JslwLink {
     fun cover(ctx: Context, uri: Uri): ByteArray? = try {
         ctx.contentResolver.call(BASE, "cover", uri.lastPathSegment, null)?.getByteArray("jpeg")
     } catch (_: Exception) { null }
+
+    /**
+     * Opens a seekable [android.media.MediaDataSource] backed by a retained [android.content.ContentProviderClient]
+     * so Android/OEM background freezers cannot suspend AIr grab mid-song while GEN-Z streams from it.
+     */
+    @androidx.annotation.RequiresApi(26)
+    fun openDataSource(ctx: Context, uri: Uri): android.media.MediaDataSource? {
+        val client = ctx.contentResolver.acquireContentProviderClient(AUTHORITY) ?: return null
+        val pfd = try {
+            client.openFile(uri, "r")
+        } catch (_: Throwable) {
+            try { client.close() } catch (_: Throwable) {}
+            return null
+        } ?: run {
+            try { client.close() } catch (_: Throwable) {}
+            return null
+        }
+        val total = pfd.statSize
+        if (total <= 0L) {
+            try { pfd.close() } catch (_: Throwable) {}
+            try { client.close() } catch (_: Throwable) {}
+            return null
+        }
+        return object : android.media.MediaDataSource() {
+            private var closed = false
+            override fun getSize(): Long = total
+
+            @Synchronized
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+                if (closed || position < 0L || position >= total) return -1
+                if (size == 0) return 0
+                val want = minOf(size.toLong(), total - position).toInt()
+                var done = 0
+                while (done < want) {
+                    val n = try {
+                        android.system.Os.pread(pfd.fileDescriptor, buffer, offset + done, want - done, position + done)
+                    } catch (e: Exception) {
+                        if (done > 0) return done
+                        throw java.io.IOException("AIr grab stream read failed at $position", e)
+                    }
+                    if (n <= 0) break
+                    done += n
+                }
+                return if (done > 0) done else -1
+            }
+
+            @Synchronized
+            override fun close() {
+                if (closed) return
+                closed = true
+                try { pfd.close() } catch (_: Throwable) {}
+                try { client.close() } catch (_: Throwable) {}
+            }
+        }
+    }
+
+    @androidx.annotation.RequiresApi(26)
+    fun setSource(ex: android.media.MediaExtractor, ctx: Context, uri: Uri) {
+        val ds = openDataSource(ctx, uri)
+        if (ds != null) ex.setDataSource(ds) else ex.setDataSource(ctx, uri, null)
+    }
+
+    @androidx.annotation.RequiresApi(26)
+    fun setSource(mp: android.media.MediaPlayer, ctx: Context, uri: Uri) {
+        val ds = openDataSource(ctx, uri)
+        if (ds != null) mp.setDataSource(ds) else mp.setDataSource(ctx, uri)
+    }
 }

@@ -260,7 +260,11 @@ object Formats {
         }
         return try {
             val ex = MediaExtractor()
-            if (song.isJslw) com.jslw.media.format.android.JslwAndroid.setSource(ex, ctx, song.uri) else ex.setDataSource(ctx, song.uri, null)
+            when {
+                song.isJslw -> com.jslw.media.format.android.JslwAndroid.setSource(ex, ctx, song.uri)
+                song.isAirGrab && android.os.Build.VERSION.SDK_INT >= 26 -> com.jslw.genz.jslw.JslwLink.setSource(ex, ctx, song.uri)
+                else -> ex.setDataSource(ctx, song.uri, null)
+            }
             var info: FormatInfo? = null
             for (i in 0 until ex.trackCount) {
                 val fmt = ex.getTrackFormat(i)
