@@ -113,12 +113,8 @@ object Sheets {
         if (!s.isJslw && android.os.Build.VERSION.SDK_INT >= 23) opts += Option(R.drawable.ic_lock, "Protect as .jslw") { JslwProtect.confirm(a, listOf(s)) }
         opts += more
         opts += Option(R.drawable.ic_info, "File info") { fileInfo(a, s) }
-        opts += Option(R.drawable.ic_airshare, "Send with AIR share") { AirShare.send(a, listOf(s)) }
-        if (s.id > 0) opts += Option(R.drawable.ic_export, "Share file") {
-            val i = Intent(Intent.ACTION_SEND).setType(s.mime.ifBlank { "audio/*" })
-                .putExtra(Intent.EXTRA_STREAM, s.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            a.startActivity(Intent.createChooser(i, "Share ${s.title}"))
-        }
+        opts += Option(R.drawable.ic_airshare, "Send with AIR share") { ShareSongs.share(a, listOf(s), viaAirShare = true) }
+        opts += Option(R.drawable.ic_export, "Share file") { ShareSongs.share(a, listOf(s), viaAirShare = false) }
         opts += Option(R.drawable.ic_delete, "Delete from device") { SongDelete.confirm(a, s) }
         for (o in opts) optionView(a, box, o) { d.dismiss() }
         SkinPainter.apply(v)

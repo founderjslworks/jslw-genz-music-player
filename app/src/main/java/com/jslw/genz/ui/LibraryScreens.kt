@@ -254,7 +254,7 @@ class BrowseFragment : BaseListFragment() {
                 "Shuffle" -> Player.shuffle(c, songs, label)
                 "Play next" -> Player.with(c) { it.playNext(songs) }
                 "Add to queue" -> Player.with(c) { it.addToQueue(songs) }
-                "Send with AIR share" -> AirShare.send(requireActivity(), songs)
+                "Send with AIR share" -> ShareSongs.share(requireActivity(), songs, viaAirShare = true)
                 "Protect as .jslw" -> JslwProtect.confirm(requireActivity(), songs)
                 "Hide this folder" -> folder?.let {
                     com.jslw.genz.data.HiddenFolders.hide(it); Library.load(c)

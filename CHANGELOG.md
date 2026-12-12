@@ -3,6 +3,12 @@
 
 Every GEN-Z Music (Android) build, newest first. Proprietary software of JSL WORKS PVT LTD · Made in India with ❤ · Partho Ghosh.
 
+## 1.9.31
+
+- **Fix – sharing a song crashed GEN-Z.** A song opened from Downloads or a file manager (it then shows in Recent) only lends GEN-Z read access for a while; sharing it later crashed. Every share (Share file, Send with AIR share, swipe and multi-select) now copies the song into GEN-Z's own share folder first, and tells you politely if the file can no longer be read.
+- **Fix – shared protected songs wouldn't open on another phone.** JSLW secure songs are sealed with your phone's key, so they only play in your own GEN-Z. Sharing one now asks: **Playable copy** (the song inside, e.g. MP3 / Opus – plays anywhere) or **Protected .jslw**.
+- Share file now also works for songs from extra folders and for secure songs.
+
 ## 1.9.30
 
 - **Fix – "suppressed" sound on loud songs.** Measured (synthetic loud master −8.7 LUFS, PLR 8.5, "Happy" on headphones): the final limiter worked **30 %** of the time and voices dropped **0.76 dB** in 1.9.29; now **under 10 %** and **−0.45 dB**, with the song's dynamics kept (PLR within 1 dB). Dynamic songs keep their lift (bass **+1.8 dB**). How:
