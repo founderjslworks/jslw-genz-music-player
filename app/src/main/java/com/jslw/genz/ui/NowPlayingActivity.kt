@@ -53,6 +53,9 @@ import com.jslw.genz.util.toast
 import kotlin.math.abs
 
 class NowPlayingActivity : BaseActivity(), Player.Listener {
+    // has its own landscape layout
+    override val centreInLandscape = false
+
     private lateinit var root: DragDismissLayout
     private lateinit var content: View
     private var deviceStrip: com.jslw.genz.ui.views.DeviceStrip? = null

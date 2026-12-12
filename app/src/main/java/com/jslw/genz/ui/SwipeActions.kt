@@ -30,7 +30,7 @@ object SwipeActions {
             "queue" -> { Player.with(a) { it.addToQueue(listOf(s)) }; a.toast("Added to queue: ${s.title}") }
             "fav" -> { val on = LibraryDb.toggleFavorite(s.id); Player.dispatch(); a.toast(if (on) "Added to Favourites" else "Removed from Favourites") }
             "playlist" -> Sheets.addToPlaylist(a, listOf(s))
-            "airshare" -> AirShare.send(a, listOf(s))
+            "airshare" -> ShareSongs.share(a, listOf(s), viaAirShare = true)
             "delete" -> SongDelete.confirm(a, s)
         }
     }

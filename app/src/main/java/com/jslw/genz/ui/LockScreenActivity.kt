@@ -25,6 +25,9 @@ import kotlin.math.abs
  * swiping up just closes it and the normal (secure) lock screen is underneath.
  */
 class LockScreenActivity : BaseActivity(), Player.Listener {
+    // has its own landscape layout
+    override val centreInLandscape = false
+
     private lateinit var bg: ImageView
     private lateinit var art: ImageView
     private lateinit var titleTv: TextView
