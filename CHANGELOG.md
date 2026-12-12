@@ -7,7 +7,7 @@ Every GEN-Z Music (Android) build, newest first. Proprietary software of JSL WOR
 
 - **Protected songs now play in GEN-Z on another phone (JSLW ecosystem):** *Send with AIR share* → **Protected** sends the song sealed for the trip; on the other phone AIR share (1.12.1+) shows "GEN-Z songs received · Tap to add to GEN-Z", and GEN-Z re-locks them to that phone, adds them to its library and plays them. *Playable copy* still sends a normal song file for any player.
 - **Lock screen matches JSLW Launcher:** when JSLW Launcher (0.24.1+) is installed, the lock-screen player takes the launcher's theme colours – switch it in Settings › Lock screen & widgets › *Match JSLW Launcher*.
-- **GEN-Z and JSLW Launcher work side by side:** the launcher's theme is read only through a JSL WORKS-signed permission that both apps declare (works whichever is installed first; a differently signed or older launcher is simply ignored – no crash); the lock player takes a new launcher theme live; the launcher's Now Bar, Bike mode and app lock keep controlling GEN-Z's music as before.
+- **GEN-Z and JSLW Launcher work side by side:** the launcher's theme is read only through its JSL WORKS-signed permission (a differently signed or older launcher is simply ignored – no crash, no install conflict); the lock player takes a new launcher theme live; the launcher's Now Bar, Bike mode and app lock keep controlling GEN-Z's music as before.
 
 ## 1.9.31
 
