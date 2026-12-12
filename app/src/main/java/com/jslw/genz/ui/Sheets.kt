@@ -115,6 +115,7 @@ object Sheets {
         opts += Option(R.drawable.ic_info, "File info") { fileInfo(a, s) }
         opts += Option(R.drawable.ic_airshare, "Send with AIR share") { ShareSongs.share(a, listOf(s), viaAirShare = true) }
         opts += Option(R.drawable.ic_export, "Share file") { ShareSongs.share(a, listOf(s), viaAirShare = false) }
+        opts += Option(R.drawable.ic_export, "Share several songs…") { ShareSongs.pick(a, s) }
         opts += Option(R.drawable.ic_delete, "Delete from device") { SongDelete.confirm(a, s) }
         for (o in opts) optionView(a, box, o) { d.dismiss() }
         SkinPainter.apply(v)

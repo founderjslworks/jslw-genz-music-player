@@ -36,6 +36,20 @@ object ShareSongs {
         } else prepare(a, songs, false, viaAirShare)
     }
 
+    /** A checklist of the library (this song ticked) → share or send with AIR share. */
+    fun pick(a: Activity, first: Song) {
+        val all = com.jslw.genz.data.Library.songs.sortedBy { it.title.lowercase() }
+        if (all.isEmpty()) return
+        val names = all.map { it.title + " · " + it.artist }.toTypedArray()
+        val checked = BooleanArray(all.size) { all[it].id == first.id }
+        fun chosen() = all.filterIndexed { i, _ -> checked[i] }
+        MaterialAlertDialogBuilder(a).setTitle("Share songs")
+            .setMultiChoiceItems(names, checked) { _, i, on -> checked[i] = on }
+            .setPositiveButton("Share") { _, _ -> chosen().takeIf { it.isNotEmpty() }?.let { share(a, it, false) } }
+            .setNeutralButton("AIR share") { _, _ -> chosen().takeIf { it.isNotEmpty() }?.let { share(a, it, true) } }
+            .setNegativeButton("Cancel", null).show()
+    }
+
     private fun prepare(a: Activity, songs: List<Song>, decrypt: Boolean, viaAirShare: Boolean) {
         a.toast(if (songs.size == 1) "Preparing ${songs[0].title}…" else "Preparing ${songs.size} songs…")
         val app = a.applicationContext

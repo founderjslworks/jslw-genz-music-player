@@ -39,6 +39,7 @@ abstract class BaseActivity : AppCompatActivity() {
         appliedSkin = skin.id + "#" + SkinManager.generation
         // fluid: highest panel refresh rate (90/120/144 Hz); vivid: wide colour gamut where the screen has it
         com.jslw.genz.util.Smooth.preferHighRefreshRate(this)
+        fitWidth()
         if (Build.VERSION.SDK_INT >= 26 && resources.configuration.isScreenWideColorGamut) {
             window.colorMode = android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
         }
@@ -99,4 +100,43 @@ abstract class BaseActivity : AppCompatActivity() {
     }
 
     fun reskin() = SkinPainter.apply(findViewById<ViewGroup>(android.R.id.content))
+
+    // ---------------------------------------------------------------- portrait & landscape
+    /** Screens with their own landscape layout (Now Playing, lock screen) opt out. */
+    protected open val centreInLandscape = true
+
+    /**
+     * Wide screens (landscape, tablets): vertical lists and scroll pages get a centred column of at most 720 dp,
+     * so text and cards aren't stretched edge to edge. The list still scrolls from the screen edges
+     * (padding, clipToPadding = false); back in portrait the original padding returns.
+     */
+    private fun fitWidth() {
+        if (!centreInLandscape) return
+        val root = findViewById<android.view.ViewGroup>(android.R.id.content) ?: return
+        root.post {
+            val max = (720 * resources.displayMetrics.density).toInt()
+            fun walk(v: android.view.View) {
+                val vertical = v is android.widget.ScrollView || v is androidx.core.widget.NestedScrollView ||
+                    (v is androidx.recyclerview.widget.RecyclerView && v.layoutManager.let {
+                        it is androidx.recyclerview.widget.LinearLayoutManager && it !is androidx.recyclerview.widget.GridLayoutManager &&
+                            it.orientation == androidx.recyclerview.widget.RecyclerView.VERTICAL })
+                if (vertical) {
+                    val orig = padding.getOrPut(v) { intArrayOf(v.paddingLeft, v.paddingRight) }
+                    val side = if (v.width > max + orig[0] + orig[1]) (v.width - max) / 2 else 0
+                    v.setPadding(maxOf(orig[0], side), v.paddingTop, maxOf(orig[1], side), v.paddingBottom)
+                    (v as? android.view.ViewGroup)?.clipToPadding = false
+                    return
+                }
+                if (v is android.view.ViewGroup) for (k in 0 until v.childCount) walk(v.getChildAt(k))
+            }
+            walk(root)
+        }
+    }
+
+    private val padding = java.util.WeakHashMap<android.view.View, IntArray>()
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        fitWidth()
+    }
 }
