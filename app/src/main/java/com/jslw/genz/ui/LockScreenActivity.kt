@@ -27,6 +27,7 @@ import kotlin.math.abs
 class LockScreenActivity : BaseActivity(), Player.Listener {
     // has its own landscape layout
     override val centreInLandscape = false
+    private var themeReceiver: android.content.BroadcastReceiver? = null
 
     private lateinit var bg: ImageView
     private lateinit var art: ImageView
@@ -81,6 +82,14 @@ class LockScreenActivity : BaseActivity(), Player.Listener {
         charging = findViewById(R.id.lockCharging)
         // JSLW ecosystem: the lock screen in JSLW Launcher's colours (when installed and switched on)
         val lt = if (com.jslw.genz.data.Prefs.lockMatchLauncher) LauncherTheme.read(this) else null
+        // the launcher's theme changes while the lock player is up: take the new colours
+        if (lt != null) try {
+            val r = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: android.content.Intent) { recreate() } }
+            val f = android.content.IntentFilter(LauncherTheme.ACTION_CHANGED)
+            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(r, f, LauncherTheme.PERMISSION, null, android.content.Context.RECEIVER_EXPORTED)
+            else registerReceiver(r, f, LauncherTheme.PERMISSION, null)
+            themeReceiver = r
+        } catch (_: Throwable) {}
         val accent = lt?.accent ?: SkinManager.current.accent
         val accent2 = lt?.let { androidx.core.graphics.ColorUtils.blendARGB(it.accent, it.bg, 0.45f) } ?: SkinManager.current.headerEnd
         charging.accent = accent
@@ -221,5 +230,10 @@ class LockScreenActivity : BaseActivity(), Player.Listener {
         if (p != progress.progress) progress.progress = p
         val sec = pos / 1000
         if (sec != lastTimeSec) { lastTimeSec = sec; times?.text = "${formatTime(pos)}  ·  -${formatTime((d - pos).coerceAtLeast(0))}" }
+    }
+
+    override fun onDestroy() {
+        themeReceiver?.let { try { unregisterReceiver(it) } catch (_: Throwable) {} }
+        super.onDestroy()
     }
 }

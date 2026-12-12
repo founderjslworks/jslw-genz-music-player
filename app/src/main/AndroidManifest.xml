@@ -56,7 +56,12 @@
         android:required="false" />
 
     <!-- AIR share (JSL WORKS file sharing): lets GEN-Z see it is installed, Android 11+ -->
-    <!-- JSLW ecosystem: read JSLW Launcher's theme (signature permission: JSL WORKS-signed apps only) -->
+    <!-- JSLW ecosystem: read JSLW Launcher's theme (signature permission: JSL WORKS-signed apps only).
+         Declared here too (same definition as the launcher), so it works whichever app is installed first. -->
+    <permission
+        android:name="com.jslworks.permission.THEME"
+        android:label="Receive JSLW theme changes"
+        android:protectionLevel="signature" />
     <uses-permission android:name="com.jslworks.permission.THEME" />
 
     <queries>

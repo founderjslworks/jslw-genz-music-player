@@ -16,6 +16,8 @@ import org.json.JSONObject
  */
 object LauncherTheme {
     private val PACKAGES = listOf("com.jslworks.launcher", "com.jslworks.launcher.tv")
+    const val ACTION_CHANGED = "com.jslworks.theme.CHANGED"
+    const val PERMISSION = "com.jslworks.permission.THEME"
 
     class Colors(val accent: Int, val text: Int, val muted: Int, val bg: Int, val dark: Boolean, val name: String)
 
