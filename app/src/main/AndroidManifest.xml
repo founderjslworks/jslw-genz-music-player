@@ -56,7 +56,13 @@
         android:required="false" />
 
     <!-- AIR share (JSL WORKS file sharing): lets GEN-Z see it is installed, Android 11+ -->
+    <!-- JSLW ecosystem: read JSLW Launcher's theme (signature permission defined by the launcher; granted only when
+         both apps carry the JSL WORKS key – never declared here, so a differently signed launcher can't block installs) -->
+    <uses-permission android:name="com.jslworks.permission.THEME" />
+
     <queries>
+        <package android:name="com.jslworks.launcher" />
+        <package android:name="com.jslworks.launcher.tv" />
         <!-- Car Mode 2: Android Auto connection state (androidx.car.app CarConnection provider) -->
         <provider android:authorities="androidx.car.app.connection" />
         <package android:name="com.jslw.airshare" />
@@ -111,6 +117,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
                 <data android:scheme="file" />
+                <data android:mimeType="application/x-jslw" />
+            </intent-filter>
+            <!-- JSLW ecosystem: protected songs handed over by AIR share (or shared to GEN-Z) -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/x-jslw" />
             </intent-filter>
             <intent-filter>

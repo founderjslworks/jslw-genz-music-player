@@ -27,7 +27,14 @@ object ShareSongs {
     /** [viaAirShare] = AIR share; otherwise the system share sheet. */
     fun share(a: Activity, songs: List<Song>, viaAirShare: Boolean) {
         if (songs.isEmpty()) return
-        if (songs.any { it.isJslw }) {
+        if (songs.any { it.isJslw } && viaAirShare) {
+            // JSLW ecosystem: through AIR share a protected song plays in GEN-Z on the other phone too
+            MaterialAlertDialogBuilder(a).setTitle("Send protected songs")
+                .setMessage("Protected: plays in GEN-Z Music on the other phone and stays protected there.\nPlayable copy: a normal song file for any player.")
+                .setPositiveButton("Protected") { _, _ -> prepare(a, songs, false, true, transit = true) }
+                .setNeutralButton("Playable copy") { _, _ -> prepare(a, songs, true, true) }
+                .setNegativeButton("Cancel", null).show()
+        } else if (songs.any { it.isJslw }) {
             MaterialAlertDialogBuilder(a).setTitle("Share protected songs")
                 .setMessage("JSLW secure songs only play in GEN-Z on your own phone. Share a normal copy that plays anywhere, or the protected file?")
                 .setPositiveButton("Playable copy") { _, _ -> prepare(a, songs, true, viaAirShare) }
@@ -50,7 +57,7 @@ object ShareSongs {
             .setNegativeButton("Cancel", null).show()
     }
 
-    private fun prepare(a: Activity, songs: List<Song>, decrypt: Boolean, viaAirShare: Boolean) {
+    private fun prepare(a: Activity, songs: List<Song>, decrypt: Boolean, viaAirShare: Boolean, transit: Boolean = false) {
         a.toast(if (songs.size == 1) "Preparing ${songs[0].title}…" else "Preparing ${songs.size} songs…")
         val app = a.applicationContext
         Thread {
@@ -62,7 +69,10 @@ object ShareSongs {
                 try {
                     val name = fileName(app, s, decrypt)
                     val f = File(dir, name)
-                    if (s.isJslw && decrypt) {
+                    if (s.isJslw && transit) {
+                        // sealed for the trip with the JSLW ecosystem key; GEN-Z on the other phone re-locks it to itself
+                        com.jslw.media.format.android.JslwProtector.reseal(app, s.uri, f, com.jslw.media.format.android.JslwEcosystem.key)
+                    } else if (s.isJslw && decrypt) {
                         com.jslw.media.format.android.JslwAndroid.open(app, s.uri).use { r ->
                             f.outputStream().use { o ->
                                 val buf = ByteArray(1 shl 16); var p = 0L
