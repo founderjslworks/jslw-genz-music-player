@@ -79,7 +79,11 @@ class LockScreenActivity : BaseActivity(), Player.Listener {
         content = findViewById(R.id.lockContent)
         coverFx = findViewById(R.id.lockCoverFx)
         charging = findViewById(R.id.lockCharging)
-        charging.accent = SkinManager.current.accent
+        // JSLW ecosystem: the lock screen in JSLW Launcher's colours (when installed and switched on)
+        val lt = if (com.jslw.genz.data.Prefs.lockMatchLauncher) LauncherTheme.read(this) else null
+        val accent = lt?.accent ?: SkinManager.current.accent
+        val accent2 = lt?.let { androidx.core.graphics.ColorUtils.blendARGB(it.accent, it.bg, 0.45f) } ?: SkinManager.current.headerEnd
+        charging.accent = accent
         charging.typeface = SkinManager.current.boldTypeface
         val styles = com.jslw.genz.ui.views.ChargingDoodleView.STYLES.map { it.first }
         charging.style = com.jslw.genz.data.Prefs.chargingStyle.let { if (it == "random") styles.random() else it }
@@ -89,13 +93,14 @@ class LockScreenActivity : BaseActivity(), Player.Listener {
             charging.style = next
             if (com.jslw.genz.data.Prefs.chargingStyle != "random") com.jslw.genz.data.Prefs.chargingStyle = next
         }
-        coverFx.setThemeColors(SkinManager.current.accent, SkinManager.current.headerEnd)
+        coverFx.setThemeColors(accent, accent2)
         coverFx.setEffect(SkinManager.current.activeCoverEffect)
         com.jslw.genz.util.SystemBars.setup(this, findViewById(R.id.lockRoot), 0xFF000000.toInt(), 0xFF000000.toInt())
         val tf = SkinManager.current.typeface
         listOf<TextView>(titleTv, artist, findViewById(R.id.lockClock), findViewById(R.id.lockDate)).forEach { it.typeface = tf }
         titleTv.typeface = SkinManager.current.boldTypeface
-        progress.setIndicatorColor(SkinManager.current.accent)
+        progress.setIndicatorColor(accent)
+        lt?.let { t -> findViewById<TextView>(R.id.lockDate).setTextColor(androidx.core.graphics.ColorUtils.blendARGB(0xFFFFFFFF.toInt(), t.accent, 0.35f)) }
 
         findViewById<View>(R.id.lockPlayWrap).setOnClickListener { v ->
             com.jslw.genz.util.ControlFx.pop(v)
@@ -105,7 +110,7 @@ class LockScreenActivity : BaseActivity(), Player.Listener {
         findViewById<com.jslw.genz.ui.views.SlideToUnlockBar>(R.id.lockSlide).apply {
             text = "slide to unlock"
             typeface = SkinManager.current.typeface
-            tint = SkinManager.current.accent
+            tint = accent
             onUnlock = { close() }
         }
         findViewById<View>(R.id.lockNext).setOnClickListener { v -> com.jslw.genz.util.ControlFx.skip(v, true, 0xFFFFFFFF.toInt()); Player.service?.next() }

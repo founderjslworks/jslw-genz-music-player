@@ -15,13 +15,61 @@ class OpenAudioActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.jslw.genz.util.Smooth.preferHighRefreshRate(this)
+        // songs handed over from AIR share (JSLW ecosystem) or shared to GEN-Z
+        val streams = incoming()
+        if (streams.isNotEmpty()) { receive(streams); return }
         val uri = intent?.data
         if (uri == null) { finish(); return }
+        if (isTransit(uri)) { receive(listOf(uri)); return }
         val song = Library.songs.firstOrNull { it.uri == uri } ?: songFor(uri)
         Player.play(this, listOf(song), 0, "Opened file")
         startActivity(Intent(this, NowPlayingActivity::class.java))
         finish()
         overridePendingTransition(com.jslw.genz.R.anim.slide_up, com.jslw.genz.R.anim.stay)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun incoming(): List<Uri> = when (intent?.action) {
+        Intent.ACTION_SEND -> listOfNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri)
+        Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+        else -> emptyList()
+    }
+
+    /** A protected song another JSLW app sent with the ecosystem transit key. */
+    private fun isTransit(uri: Uri): Boolean = try {
+        com.jslw.media.format.android.JslwAndroid.canPlay &&
+            com.jslw.media.format.android.JslwAndroid.open(this, uri).use { com.jslw.media.format.android.JslwEcosystem.isTransit(it.libraryKeyId) }
+    } catch (_: Throwable) { false }
+
+    /** Re-locks received protected songs to this phone, adds them to the library and plays the first. */
+    private fun receive(uris: List<Uri>) {
+        android.widget.Toast.makeText(this, "Adding ${uris.size} song(s) to GEN-Z…", android.widget.Toast.LENGTH_SHORT).show()
+        val app = applicationContext
+        Thread {
+            val added = ArrayList<Uri>(); var failed = 0
+            for (u in uris) {
+                try {
+                    val title = try {
+                        com.jslw.media.format.android.JslwAndroid.open(app, u).use { r -> r.meta["title"] ?: r.meta["name"]?.substringBeforeLast('.') }
+                    } catch (_: Throwable) { null } ?: (u.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Song")
+                    added += com.jslw.media.format.android.JslwProtector.importSong(app, u, title, "GEN-Z Secure")
+                } catch (_: Throwable) { failed++ }
+            }
+            runOnUiThread {
+                val msg = when {
+                    added.isEmpty() -> "These songs couldn't be added (not GEN-Z songs, or Android 6+ needed)"
+                    failed > 0 -> "${added.size} song(s) added to GEN-Z · $failed couldn't be"
+                    else -> "${added.size} song(s) added to GEN-Z – protected on this phone"
+                }
+                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                Library.load(this)
+                added.firstOrNull()?.let { first ->
+                    Player.play(this, listOf(songFor(first)), 0, "Received")
+                    startActivity(Intent(this, NowPlayingActivity::class.java))
+                }
+                finish()
+            }
+        }.start()
     }
 
     private fun songFor(uri: Uri): Song {

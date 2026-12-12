@@ -13,7 +13,7 @@ A fully offline music player for Android, built for music lovers who want a play
 feels like their music. It runs on **Android 4.4 KitKat through Android 16**, on phones and tablets,
 with no internet permission at all.
 
-> Package `com.jslw.genz` · Version 1.9.31 · 🇮🇳 Made in India with ♥
+> Package `com.jslw.genz` · Version 1.9.32 · 🇮🇳 Made in India with ♥
 
 **⬇️ [Download the latest APK and user guide](https://github.com/founderjslworks/jslw-genz-music-player/releases/latest)** · 🌐 [www.jslworks.in](https://www.jslworks.in/android-devlopment)
 
@@ -25,6 +25,11 @@ with no internet permission at all.
 
 
 Full history: [CHANGELOG.md](CHANGELOG.md)
+
+## What's new in 1.9.32
+
+- **Protected songs now play in GEN-Z on another phone (JSLW ecosystem):** *Send with AIR share* → **Protected** sends the song sealed for the trip; on the other phone AIR share (1.12.1+) shows "GEN-Z songs received · Tap to add to GEN-Z", and GEN-Z re-locks them to that phone, adds them to its library and plays them. *Playable copy* still sends a normal song file for any player.
+- **Lock screen matches JSLW Launcher:** when JSLW Launcher (0.24.1+) is installed, the lock-screen player takes the launcher's theme colours – switch it in Settings › Lock screen & widgets › *Match JSLW Launcher*.
 
 ## What's new in 1.9.31
 
