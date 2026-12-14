@@ -25,7 +25,7 @@ class ArtProvider : ContentProvider() {
         if (segs.size != 2 || segs[0] != "song") throw FileNotFoundException()
         val id = segs[1].toLongOrNull() ?: throw FileNotFoundException()
         val song = Library.song(id) ?: throw FileNotFoundException()
-        if (song.isJslw) {
+        if (song.isProtectedJslw) {
             // .jslw covers stay in memory: streamed to the car through a pipe, never cached as a file
             val bmp = ArtLoader.loadSync(ctx, song, 480) ?: throw FileNotFoundException()
             val pipe = ParcelFileDescriptor.createPipe()

@@ -229,6 +229,21 @@ object MediaScanner {
         return out
     }
 
+    /** Songs from AIr grab's library (.jslw). AIr grab streams them (decrypted in its memory); tags come from the encrypted META chunk. */
+    fun jslwSongs(ctx: Context): List<Song> = com.jslw.genz.jslw.JslwLink.list(ctx, "audio").map { x ->
+        val key = x.uri.toString()
+        val artist = x.artist.ifBlank { Song.UNKNOWN }
+        val album = x.album.ifBlank { "AIr grab" }
+        Song(
+            id = -(stableHash(key) and Long.MAX_VALUE) - 1,
+            title = x.title, artist = artist, album = album,
+            albumId = -(stableHash("album:" + album.lowercase() + "|" + x.albumArtist.ifBlank { artist }.lowercase()) and Long.MAX_VALUE) - 1,
+            albumArtist = x.albumArtist, genre = "", year = x.year, track = x.track, duration = x.durationMs,
+            path = "AIr grab/" + x.name, folder = "AIr grab", dateAdded = x.modified / 1000,
+            mime = if (x.container.isNotBlank()) "audio/${x.container}" else "audio/*", size = x.size, uri = x.uri,
+        )
+    }
+
     /** On KitKat, the default music folder is scanned when the user enables it. */
     fun defaultMusicDir(): String = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC).absolutePath
 

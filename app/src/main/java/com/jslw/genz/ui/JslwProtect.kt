@@ -37,7 +37,7 @@ object JslwProtect {
     private var pendingDelete: List<Song> = emptyList()
 
     fun confirm(a: Activity, all: List<Song>) {
-        val songs = all.filter { !it.isJslw && it.id != 0L && !isProtected(it) }
+        val songs = all.filter { !it.isProtectedJslw && it.id != 0L && !isProtected(it) }
         if (songs.isEmpty()) { a.toast("Already protected"); return }
         val batch = songs.size > 1
         if (!JslwAndroid.canPlay) { a.toast("Protecting songs needs Android 6 or newer"); return }

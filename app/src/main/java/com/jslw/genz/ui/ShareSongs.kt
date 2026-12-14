@@ -25,7 +25,10 @@ object ShareSongs {
     private val main = Handler(Looper.getMainLooper())
 
     /** [viaAirShare] = AIR share; otherwise the system share sheet. */
-    fun share(a: Activity, songs: List<Song>, viaAirShare: Boolean) {
+    fun share(a: Activity, all: List<Song>, viaAirShare: Boolean) {
+        // AIr grab downloads stream from AIr grab and stay inside it: never shared from GEN-Z
+        val songs = all.filter { !it.isAirGrab }
+        if (songs.size < all.size) android.widget.Toast.makeText(a, "AIr grab songs can't be shared from GEN-Z", android.widget.Toast.LENGTH_SHORT).show()
         if (songs.isEmpty()) return
         if (songs.any { it.isJslw } && viaAirShare) {
             // JSLW ecosystem: through AIR share a protected song plays in GEN-Z on the other phone too

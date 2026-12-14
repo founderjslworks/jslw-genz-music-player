@@ -112,6 +112,7 @@ object Library {
     private fun build(ctx: Context) {
         val base = MediaScanner.queryMediaStore(ctx)
         val extra = MediaScanner.scanExtraFolders(ctx, base).let { it + MediaScanner.unindexedOpus(ctx, base + it) }
+            .let { it + MediaScanner.jslwSongs(ctx) }   // AIr grab .jslw songs (decrypted in memory only)
             .let { it + MediaScanner.jslwFiles(ctx, base + it) }
         val overrides = LibraryDb.tagOverrides()
         val minMs = Prefs.minDurationSec * 1000L

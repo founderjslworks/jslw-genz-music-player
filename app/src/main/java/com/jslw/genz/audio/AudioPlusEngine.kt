@@ -67,7 +67,11 @@ class AudioPlusEngine(ctx: Context, serviceSession: Int) : Engine {
         val ex = MediaExtractor()
         var dec: MediaCodec? = null
         try {
-            if (song.isJslw) com.jslw.media.format.android.JslwAndroid.setSource(ex, ctx, song.uri) else ex.setDataSource(ctx, song.uri, null)
+            when {
+                song.isJslw -> com.jslw.media.format.android.JslwAndroid.setSource(ex, ctx, song.uri)
+                song.isAirGrab && Build.VERSION.SDK_INT >= 26 -> com.jslw.genz.jslw.JslwLink.setSource(ex, ctx, song.uri)
+                else -> ex.setDataSource(ctx, song.uri, null)
+            }
             var idx = -1
             var fmt: MediaFormat? = null
             for (i in 0 until ex.trackCount) {

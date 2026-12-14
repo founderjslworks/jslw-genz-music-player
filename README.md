@@ -13,7 +13,7 @@ A fully offline music player for Android, built for music lovers who want a play
 feels like their music. It runs on **Android 4.4 KitKat through Android 16**, on phones and tablets,
 with no internet permission at all.
 
-> Package `com.jslw.genz` · Version 1.9.33 · 🇮🇳 Made in India with ♥
+> Package `com.jslw.genz` · Version 1.9.34 · 🇮🇳 Made in India with ♥
 
 **⬇️ [Download the latest APK and user guide](https://github.com/founderjslworks/jslw-genz-music-player/releases/latest)** · 🌐 [www.jslworks.in](https://www.jslworks.in/android-devlopment)
 
@@ -25,6 +25,10 @@ with no internet permission at all.
 
 
 Full history: [CHANGELOG.md](CHANGELOG.md)
+
+## What's new in 1.9.34
+
+- **Plays songs downloaded by AIr grab:** they appear in the library with title, artist, album and cover, stream straight from AIr grab (seek works), and show with covers in Android Auto. They stay inside the JSLW apps: they can't be shared, protected again or cut into ringtones from GEN-Z.
 
 ## What's new in 1.9.33
 

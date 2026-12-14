@@ -1,5 +1,6 @@
 package com.jslw.genz.util
 
+
 import android.content.ContentValues
 import android.content.Context
 import android.media.MediaCodec
@@ -35,7 +36,9 @@ object RingtoneMaker {
 
     fun mime(s: Song) = when (s.ext) { "mp3" -> "audio/mpeg"; "wav" -> "audio/x-wav"; else -> "audio/mp4" }
 
-    fun cut(ctx: Context, s: Song, startMs: Long, endMs: Long, fade: Boolean, out: File): Boolean = try {
+    fun cut(ctx: Context, s: Song, startMs: Long, endMs: Long, fade: Boolean, out: File): Boolean =
+        if (s.isProtectedJslw) false   // .jslw: no plain copies (format rule 4)
+        else try {
         when (s.ext) {
             "mp3" -> mp3(ctx, s, startMs, endMs, out)
             "wav" -> wav(ctx, s, startMs, endMs, fade, out)

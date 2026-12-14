@@ -30,11 +30,21 @@ data class Song(
     /** Formats that the built-in Android MediaPlayer cannot decode and our own PCM engine handles. */
     val needsPcmEngine: Boolean get() = ext in PCM_ENGINE_EXT
 
-    /** A JSLW secure song (.jslw): opened only through the JSLW Media Format library. */
-    val isJslw: Boolean get() = ext == com.jslw.media.format.android.JslwAndroid.EXT
+    /** A JSLW secure song (.jslw) in GEN-Z's library: opened through the JSLW Media Format library. */
+    val isJslw: Boolean get() = ext == com.jslw.media.format.android.JslwAndroid.EXT && !isAirGrab
+
+    /** Streamed by AIr grab (decrypted in AIr grab's memory; no engine or keys in GEN-Z). */
+    val isAirGrab: Boolean get() = com.jslw.genz.jslw.JslwLink.isJslw(uri)
+
+    /** Any .jslw song (GEN-Z's own or streamed from AIr grab): no plain copies, ringtones or re-protecting. */
+    val isProtectedJslw: Boolean get() = isJslw || isAirGrab
 
     /** The format whose tags to read: for a JSLW secure song, the song inside it (mp3, opus, m4a …). */
-    val tagExt: String get() = if (isJslw) com.jslw.genz.audio.JslwInner.ext(this) else ext
+    val tagExt: String get() = when {
+        isJslw -> com.jslw.genz.audio.JslwInner.ext(this)
+        isAirGrab -> mime.substringAfter('/', "").takeIf { it.isNotEmpty() && it != "*" } ?: "mp3"
+        else -> ext
+    }
 
     companion object {
         val PCM_ENGINE_EXT = setOf("aif", "aiff", "aifc", "dsf", "dff")
