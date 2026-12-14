@@ -57,7 +57,7 @@ object JslwManage {
     fun check(a: Activity, then: (() -> Unit)? = null) {
         val copies = Prefs.protectedCopies
         val originals = Library.protectedOriginals
-        val remaining = Library.songs.count { !it.isJslw && !copies.containsKey(it.path) }
+        val remaining = Library.songs.count { !it.isProtectedJslw && !copies.containsKey(it.path) }
         if (originals.isEmpty()) {
             last = Result(0, 0, copies.size, remaining)
             dialog(a, last!!, emptyList()); return
@@ -103,7 +103,7 @@ object JslwManage {
             // forget broken / missing copies so they are protected again
             Prefs.protectedCopies = Prefs.protectedCopies.filterKeys { it !in redo && it in Library.protectedOriginals.map { s -> s.path }.toSet() }
             Library.load(a.applicationContext)
-            main.postDelayed({ JslwProtect.confirm(a, Library.songs.filter { !it.isJslw }) }, 1200)
+            main.postDelayed({ JslwProtect.confirm(a, Library.songs.filter { !it.isProtectedJslw }) }, 1200)
         }
         b.show()
     }

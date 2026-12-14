@@ -286,6 +286,10 @@ object Prefs {
     var tagWriteFile: Boolean
         get() = b("tag_write_file", true)
         set(v) = put { putBoolean("tag_write_file", v) }
+    /** Lock screen: colours from JSLW Launcher's theme when the launcher is installed. */
+    var lockMatchLauncher: Boolean
+        get() = b("lock_match_launcher", true)
+        set(v) = put { putBoolean("lock_match_launcher", v) }
     /** Headphone card choices per output device (JSON): correction, ANC, 360°, trims per ANC state, picked form. */
     var hpSettings: String
         get() = s("hp_settings", "{}")

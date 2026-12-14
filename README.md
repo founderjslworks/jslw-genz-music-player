@@ -13,7 +13,7 @@ A fully offline music player for Android, built for music lovers who want a play
 feels like their music. It runs on **Android 4.4 KitKat through Android 16**, on phones and tablets,
 with no internet permission at all.
 
-> Package `com.jslw.genz` · Version 1.9.30 · 🇮🇳 Made in India with ♥
+> Package `com.jslw.genz` · Version 1.9.34 · 🇮🇳 Made in India with ♥
 
 **⬇️ [Download the latest APK and user guide](https://github.com/founderjslworks/jslw-genz-music-player/releases/latest)** · 🌐 [www.jslworks.in](https://www.jslworks.in/android-devlopment)
 
@@ -25,6 +25,29 @@ with no internet permission at all.
 
 
 Full history: [CHANGELOG.md](CHANGELOG.md)
+
+## What's new in 1.9.34
+
+- **Plays songs downloaded by AIr grab:** they appear in the library with title, artist, album and cover, stream straight from AIr grab (seek works), and show with covers in Android Auto. They stay inside the JSLW apps: they can't be shared, protected again or cut into ringtones from GEN-Z.
+
+## What's new in 1.9.33
+
+- **MG Comet: real bass in Car Mode.** The Comet profile was too careful with the door speakers: it cut everything under 75 Hz and thinned the 200 Hz body, so it only sounded right in Soundbar mode with Bass on. It now keeps the bass – only deep rumble under 50 Hz is rolled off gently, there is a +3 dB lift around 90 Hz, and your Bass setting can add up to +3 dB more in the Comet. The bass limiter still keeps loud songs clean. Comet profiles left on the old defaults switch over automatically; edited ones stay as you set them.
+
+## What's new in 1.9.32
+
+- **Protected songs now play in GEN-Z on another phone (JSLW ecosystem):** *Send with AIR share* → **Protected** sends the song sealed for the trip; on the other phone AIR share (1.12.1+) shows "GEN-Z songs received · Tap to add to GEN-Z", and GEN-Z re-locks them to that phone, adds them to its library and plays them. *Playable copy* still sends a normal song file for any player.
+- **Lock screen matches JSLW Launcher:** when JSLW Launcher (0.24.1+) is installed, the lock-screen player takes the launcher's theme colours – switch it in Settings › Lock screen & widgets › *Match JSLW Launcher*.
+- **GEN-Z and JSLW Launcher work side by side:** the launcher's theme is read only through its JSL WORKS-signed permission (a differently signed or older launcher is simply ignored – no crash, no install conflict); the lock player takes a new launcher theme live; the launcher's Now Bar, Bike mode and app lock keep controlling GEN-Z's music as before.
+
+## What's new in 1.9.31
+
+- **Fix – sharing a song crashed GEN-Z.** A song opened from Downloads or a file manager (it then shows in Recent) only lends GEN-Z read access for a while; sharing it later crashed. Every share (Share file, Send with AIR share, swipe and multi-select) now copies the song into GEN-Z's own share folder first, and tells you politely if the file can no longer be read.
+- **Fix – shared protected songs wouldn't open on another phone.** JSLW secure songs are sealed with your phone's key, so they only play in your own GEN-Z. Sharing one now asks: **Playable copy** (the song inside, e.g. MP3 / Opus – plays anywhere) or **Protected .jslw**.
+- Share file now also works for songs from extra folders and for secure songs.
+- **Share several songs at once:** albums, artists, genres and folders have *Share N songs* (long-press), and every song's menu has *Share several songs…* – tick the songs, then *Share* or *AIR share*.
+- **Songs sent with AIR share now show up in GEN-Z on the other phone:** they arrive as normal playable files (protected .jslw files can't be seen or played on another phone – choose *Playable copy*).
+- **Portrait and landscape:** on landscape phones and tablets, lists and pages (Settings, Sound, editors, libraries) sit in a centred column instead of stretching edge to edge; Now Playing and the lock screen keep their own landscape layouts.
 
 ## What's new in 1.9.30
 - **Fix – "suppressed" sound on loud songs.** Measured (synthetic loud master −8.7 LUFS, PLR 8.5, "Happy" on headphones): the final limiter worked **30 %** of the time and voices dropped **0.76 dB** in 1.9.29; now **under 10 %** and **−0.45 dB**, with the song's dynamics kept (PLR within 1 dB). Dynamic songs keep their lift (bass **+1.8 dB**). How:

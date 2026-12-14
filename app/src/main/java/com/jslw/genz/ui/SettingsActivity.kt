@@ -343,6 +343,9 @@ class SettingsActivity : BaseActivity() {
         }
 
         items += Item.Section("Lock screen & widgets")
+        if (LauncherTheme.installed(this)) items += Item.Toggle("Match JSLW Launcher",
+            "The lock-screen player takes JSLW Launcher's theme colours (JSLW ecosystem)",
+            { Prefs.lockMatchLauncher }, { Prefs.lockMatchLauncher = it })
         items += Item.Toggle(
             "Full-screen lock-screen player",
             "Big cover and controls over the lock screen while music plays" +
