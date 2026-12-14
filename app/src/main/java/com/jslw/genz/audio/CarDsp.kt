@@ -75,11 +75,21 @@ object CarDsp {
     fun defaults(model: String): List<Band> = when (model) {
         // dash tweeters at the windscreen base: glare at ~4 kHz; door/cabin boom at ~150 Hz
         MAGNITE -> listOf(Band("peak", 150.0, -3.0, 1.4), Band("peak", 4000.0, -2.0, 1.0))
-        // 2 small door speakers, no tweeters: high-pass 75 Hz (24 dB/oct) + virtual bass instead of bass boost
-        COMET -> listOf(Band("highpass", 75.0, 0.0, BW4_Q1), Band("highpass", 75.0, 0.0, BW4_Q2),
-            Band("peak", 200.0, -2.0, 1.4), Band("peak", 2500.0, 1.0, 1.0))
+        // 1.9.33: the door speakers take real bass (Soundbar + Bass sounded right): gentle 50 Hz high-pass
+        // (12 dB/oct) for rumble only, +3 dB body at 90 Hz, no 200 Hz cut; the bass limiter guards the peaks
+        COMET -> COMET_DEFAULTS
         else -> listOf(Band("peak", 150.0, -2.0, 1.4), Band("peak", 4000.0, -1.5, 1.0))
     }
+
+    val COMET_DEFAULTS = listOf(Band("highpass", 50.0, 0.0, 0.7071), Band("peak", 90.0, COMET_BASS_DB, 0.9),
+        Band("peak", 2500.0, 1.0, 1.0))
+    const val COMET_BASS_DB = 3.0
+    /** Most the user's bass shelf may add in the Comet (other cars: cut only). */
+    const val COMET_SHELF_MAX_DB = 3.0
+
+    /** The 1.9.23–1.9.32 Comet defaults (75 Hz 24 dB/oct high-pass + 200 Hz cut): replaced by [COMET_DEFAULTS]. */
+    fun isOldCometDefault(l: List<Band>) =
+        l.any { it.type == "highpass" && it.hz == 75.0 } && l.any { it.type == "peak" && it.hz == 200.0 && it.db == -2.0 }
 
     /** Magnite: up to +3 dB at 60–80 Hz, only at low volume; a 40 Hz subsonic high-pass makes sure nothing under 50 Hz is lifted. */
     const val MAGNITE_BASS_DB = 3.0
@@ -106,11 +116,11 @@ object CarDsp {
         fun allBands(): List<Band> = bands.map { it.safe() } + (if (model == MAGNITE) magniteBass(bassFactor) else emptyList())
     }
 
-    /** The preset as the car plays it: no width, no room; low shelf never boosts; virtual bass only for the Comet. */
+    /** The preset as the car plays it: no width, no room; low shelf may boost only in the Comet (≤ +3 dB); virtual bass only for the Comet. */
     fun carPreset(p: SoundPreset, cfg: Config?): SoundPreset {
         if (cfg == null) return p
         return SoundPreset(p.id, p.name, p.description,
-            lowShelfDb = min(p.lowShelfDb, 0.0), highShelfDb = p.highShelfDb,
+            lowShelfDb = min(p.lowShelfDb, if (cfg.model == COMET) COMET_SHELF_MAX_DB else 0.0), highShelfDb = p.highShelfDb,
             bassBoost = if (cfg.model == COMET) max(p.bassBoost, 0.4) else 0.0,
             width = 1.0, melody = p.melody, roomId = null, roomWet = 0.0)
     }

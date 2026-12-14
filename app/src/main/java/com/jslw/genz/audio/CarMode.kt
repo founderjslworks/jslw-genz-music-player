@@ -72,7 +72,8 @@ object CarMode {
 
     fun bands(model: String): List<CarDsp.Band> = try {
         val a = JSONArray(Prefs.carBands(model).ifEmpty { return CarDsp.defaults(model) })
-        List(a.length()) { i -> a.getJSONObject(i).let { o -> CarDsp.Band(o.getString("t"), o.getDouble("hz"), o.getDouble("db"), o.getDouble("q")).safe() } }
+        val l = List(a.length()) { i -> a.getJSONObject(i).let { o -> CarDsp.Band(o.getString("t"), o.getDouble("hz"), o.getDouble("db"), o.getDouble("q")).safe() } }
+        if (model == CarDsp.COMET && CarDsp.isOldCometDefault(l)) CarDsp.defaults(model) else l
     } catch (_: Exception) { CarDsp.defaults(model) }
 
     fun saveBands(model: String, list: List<CarDsp.Band>?) {
