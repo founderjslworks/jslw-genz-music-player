@@ -3,6 +3,10 @@
 
 Every GEN-Z Music (Android) build, newest first. Proprietary software of JSL WORKS PVT LTD · Made in India with ❤ · Partho Ghosh.
 
+## 1.9.33
+
+- **MG Comet: real bass in Car Mode.** The Comet profile was too careful with the door speakers: it cut everything under 75 Hz and thinned the 200 Hz body, so it only sounded right in Soundbar mode with Bass on. It now keeps the bass – only deep rumble under 50 Hz is rolled off gently, there is a +3 dB lift around 90 Hz, and your Bass setting can add up to +3 dB more in the Comet. The bass limiter still keeps loud songs clean. Comet profiles left on the old defaults switch over automatically; edited ones stay as you set them.
+
 ## 1.9.32
 
 - **Protected songs now play in GEN-Z on another phone (JSLW ecosystem):** *Send with AIR share* → **Protected** sends the song sealed for the trip; on the other phone AIR share (1.12.1+) shows "GEN-Z songs received · Tap to add to GEN-Z", and GEN-Z re-locks them to that phone, adds them to its library and plays them. *Playable copy* still sends a normal song file for any player.

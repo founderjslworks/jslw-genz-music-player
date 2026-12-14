@@ -11,6 +11,7 @@ import com.jslw.genz.audio.CarDsp.Path
 import com.jslw.genz.audio.CarDsp.RoadNoise
 import com.jslworks.soundengine.core.JslwAudioBuffer
 import com.jslworks.soundengine.dsp.AudioPlusChain
+import com.jslworks.soundengine.dsp.SoundPreset
 import com.jslworks.soundengine.dsp.SoundPresets
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -200,6 +201,8 @@ class CarDspTest {
         val c = CarDsp.carPreset(p, cfg(Path.AA, CarDsp.MAGNITE))
         assertEquals(1.0, c.width, 0.0); assertEquals(null, c.roomId); assertEquals(0.0, c.roomWet, 0.0)
         assertTrue(c.lowShelfDb <= 0.0); assertEquals(0.0, c.bassBoost, 0.0)
+        val big = SoundPreset("b", "b", "", 6.0, 0.0, 1.0, 1.0, 0.0, null, 0.0)
+        assertEquals(CarDsp.COMET_SHELF_MAX_DB, CarDsp.carPreset(big, cfg(Path.AA, CarDsp.COMET)).lowShelfDb, 0.0)
         assertTrue(CarDsp.carPreset(p, cfg(Path.AA, CarDsp.COMET)).bassBoost > 0.0)   // virtual bass instead of boost
     }
 
@@ -231,6 +234,17 @@ class CarDspTest {
         assertEquals(1000.0 * 44000 / 48000, zc.toDouble(), 2.0)
         // stereo channels stay apart
         assertEquals(out[2 * 30000], out[2 * 30000 + 1], 1e-6f)
+    }
+
+    @Test fun cometHasRealBass() {
+        val eq = CarDsp.cabinEq(48000, cfg(Path.AA, CarDsp.COMET)).apply { setPreampDb(0.0) }
+        val ref = eq.responseDb(1000.0)
+        assertTrue("90 Hz ${eq.responseDb(90.0)}", eq.responseDb(90.0) - ref >= 2.0)
+        assertTrue("70 Hz ${eq.responseDb(70.0)}", eq.responseDb(70.0) - ref >= 1.0)
+        assertTrue("200 Hz ${eq.responseDb(200.0)}", eq.responseDb(200.0) - ref >= 0.0)
+        assertTrue("25 Hz ${eq.responseDb(25.0)}", eq.responseDb(25.0) <= -6.0)
+        assertTrue(CarDsp.isOldCometDefault(listOf(CarDsp.Band("highpass", 75.0, 0.0, 0.54), CarDsp.Band("peak", 200.0, -2.0, 1.4))))
+        assertTrue(!CarDsp.isOldCometDefault(CarDsp.COMET_DEFAULTS))
     }
 
     /** Measured with a sine, so it holds whether or not responseDb counts the pre-amp. */

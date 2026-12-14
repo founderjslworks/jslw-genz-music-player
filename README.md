@@ -13,7 +13,7 @@ A fully offline music player for Android, built for music lovers who want a play
 feels like their music. It runs on **Android 4.4 KitKat through Android 16**, on phones and tablets,
 with no internet permission at all.
 
-> Package `com.jslw.genz` · Version 1.9.32 · 🇮🇳 Made in India with ♥
+> Package `com.jslw.genz` · Version 1.9.33 · 🇮🇳 Made in India with ♥
 
 **⬇️ [Download the latest APK and user guide](https://github.com/founderjslworks/jslw-genz-music-player/releases/latest)** · 🌐 [www.jslworks.in](https://www.jslworks.in/android-devlopment)
 
@@ -25,6 +25,10 @@ with no internet permission at all.
 
 
 Full history: [CHANGELOG.md](CHANGELOG.md)
+
+## What's new in 1.9.33
+
+- **MG Comet: real bass in Car Mode.** The Comet profile was too careful with the door speakers: it cut everything under 75 Hz and thinned the 200 Hz body, so it only sounded right in Soundbar mode with Bass on. It now keeps the bass – only deep rumble under 50 Hz is rolled off gently, there is a +3 dB lift around 90 Hz, and your Bass setting can add up to +3 dB more in the Comet. The bass limiter still keeps loud songs clean. Comet profiles left on the old defaults switch over automatically; edited ones stay as you set them.
 
 ## What's new in 1.9.32
 
